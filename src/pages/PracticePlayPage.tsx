@@ -55,7 +55,7 @@ export default function PracticePlayPage() {
     if (answeredCount < questions.length) { toast(`还有 ${questions.length - answeredCount} 题未完成（简答题需对照参考答案自评）`, 'info'); return; }
     setBusy(true);
     try {
-      const res = await apiPost(`/api/practice/sets/${set.id}/submit`, { answers, durationMs: Date.now() - startRef.current });
+      const res = await apiPost(`/api/practice/sets/${set.id}/submit`, { answers, questionIds: questions.map((q: any) => q.id), durationMs: Date.now() - startRef.current });
       setResult(res); refreshShell();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e: any) { toast(e.message || '提交失败'); }
@@ -68,7 +68,7 @@ export default function PracticePlayPage() {
     <div>
       <PageHead
         title={set.title}
-        sub={set.desc}
+        sub={`${set.desc}${data.region?.label ? ` · 当前考区：${data.region.label}（${data.region.structureText}）` : ''}`}
         actions={
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-ghost btn-sm" onClick={() => nav('/practice')}><ArrowLeft size={15} /> 全部题组</button>

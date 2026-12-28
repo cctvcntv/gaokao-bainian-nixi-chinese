@@ -12,7 +12,7 @@ const MODES = [
   { id: 'review', label: '到期复习', desc: '只复习到期的条目' },
   { id: 'new', label: '图景新背', desc: '只学还没见过的条目' },
 ];
-const KIND_LABEL: Record<string, string> = { mingju: '名篇名句', shici: '文言实词', xuci: '文言虚词', chengyu: '易错成语', changshi: '文化常识', sucai: '作文素材' };
+const KIND_LABEL: Record<string, string> = { mingju: '大纲古诗文', shici: '文言实词', xuci: '文言虚词', wenxue: '文学常识', changshi: '文化常识', chengyu: '易错成语', ziyin: '字音字形', yuyong: '语用规则', sucai: '作文素材' };
 const HOOKS = [
   { k: 'image', label: '画面', icon: Image },
   { k: 'story', label: '故事', icon: BookOpen },

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, Sparkles, Library, ArrowRight, ChevronLeft, ChevronRight, ScrollText, BookA, GitBranch, Landmark, Feather, Star } from 'lucide-react';
+import { Search, Sparkles, Library, ArrowRight, ChevronLeft, ChevronRight, ScrollText, BookA, GitBranch, Landmark, Feather, Star, SpellCheck, PenTool } from 'lucide-react';
 import { apiGet } from '../api';
 import { Loading, Badge, PageHead, StateBadge } from '../components/ui';
 import ReciteArt from '../components/ReciteArt';
 
-const KIND_ICONS: Record<string, any> = { mingju: ScrollText, shici: BookA, xuci: GitBranch, chengyu: Sparkles, changshi: Landmark, sucai: Feather };
+const KIND_ICONS: Record<string, any> = { mingju: ScrollText, shici: BookA, xuci: GitBranch, wenxue: Library, changshi: Landmark, chengyu: Sparkles, ziyin: SpellCheck, yuyong: PenTool, sucai: Feather };
 const STATUS_TABS = [
   { id: 'all', label: '全部' }, { id: 'due', label: '待复习' }, { id: 'new', label: '未学' }, { id: 'learning', label: '学习中' }, { id: 'review', label: '复习中' }, { id: 'mastered', label: '已掌握' },
 ];
@@ -15,6 +15,7 @@ export default function RecitePage() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const [kind, setKind] = useState(String(sp.get('kind') || ''));
+  const [scope, setScope] = useState(String(sp.get('scope') || ''));
   const [status, setStatus] = useState('all');
   const [sort, setSort] = useState('default');
   const [q, setQ] = useState('');
@@ -27,12 +28,18 @@ export default function RecitePage() {
     setLoading(true); setErr('');
     try {
       const qs = new URLSearchParams({ kind, status, sort, q, limit: String(PAGE_SIZE), offset: String(offset) });
+      if (scope) qs.set('scope', scope);
       setData(await apiGet(`/api/recite?${qs.toString()}`));
     } catch (e: any) { setErr(e.message); } finally { setLoading(false); }
-  }, [kind, status, sort, q, offset]);
+  }, [kind, status, sort, q, offset, scope]);
   useEffect(() => { load(); }, [load]);
 
   const pickKind = (k: string) => { setKind(k); setOffset(0); const next = new URLSearchParams(sp); if (k) next.set('kind', k); else next.delete('kind'); setSp(next, { replace: true }); };
+  const toggleScope = () => {
+    const nextScope = scope === '72' ? '' : '72';
+    setScope(nextScope); setOffset(0);
+    const next = new URLSearchParams(sp); if (nextScope) next.set('scope', '72'); else next.delete('scope'); setSp(next, { replace: true });
+  };
 
   const counts = data?.counts || { all: 0, new: 0, due: 0, learning: 0, review: 0, mastered: 0, byKind: {} };
   const kinds = data?.kinds || [];
@@ -75,6 +82,7 @@ export default function RecitePage() {
           <input className="input" placeholder="搜索句子、词条、出处…" value={q} onChange={(e) => { setQ(e.target.value); setOffset(0); }} />
         </div>
         <div className="chip-row">
+          <button className={`chip chip-btn ${scope === '72' ? 'chip-active' : ''}`} onClick={toggleScope} title="只显示《普通高中语文课程标准》推荐背诵的 72 篇古诗文">课标 72 篇</button>
           {STATUS_TABS.map((s) => (
             <button key={s.id} className={`chip chip-btn ${status === s.id ? 'chip-active' : ''}`} onClick={() => { setStatus(s.id); setOffset(0); }}>
               {s.label}{(counts as any)[s.id] !== undefined ? ` ${(counts as any)[s.id]}` : ''}

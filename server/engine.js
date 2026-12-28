@@ -1,5 +1,6 @@
 // 学习引擎：FSRS 间隔记忆、队列、今日四环、精读/练习/作文、计划、学情画像、百日作战
-import { db, getUserPrefs, RECITE, RECITE_MAP, RECITE_KINDS, READINGS, READING_MAP, PLAYBOOKS, PLAYBOOK_MAP, ESSAY_PROMPTS, PROMPT_MAP, ESSAY_SAMPLES, SAMPLE_MAP, PRACTICE_SETS, SET_MAP, QUESTIONS, QUESTION_MAP, FEIHUA } from './db.js';
+import { db, getUserPrefs, RECITE, RECITE_MAP, RECITE_KINDS, READINGS, READING_MAP, PLAYBOOKS, PLAYBOOK_MAP, ESSAY_PROMPTS, PROMPT_MAP, ESSAY_SAMPLES, SAMPLE_MAP, PRACTICE_SETS, SET_MAP, QUESTIONS, QUESTION_MAP, FEIHUA, SYLLABUS, POEMS } from './db.js';
+import { normalizeRegion, regionMeta, regionLabel, allowedSetIds, setAllowedForRegion, setOwnerRegion, EXCLUSIVE_SETS, regionWeights } from './regions.js';
 
 /* ============================== 日期工具 ============================== */
 export function dateStr(d = new Date()) {
@@ -283,15 +284,19 @@ export function getToday(uid) {
   const dueNow = db.prepare('SELECT COUNT(*) c FROM item_memory WHERE user_id=? AND reps>0 AND due_at<=?').get(uid, new Date(now).toISOString()).c;
   const targetInfo = adaptNewTarget(uid, prefs, dueNow);
   const totalXp = getTotalXp(uid); const lv = levelOf(totalXp); const streak = getStreakInfo(uid);
-  const stats = getStats(uid);
+  const region = normalizeRegion(prefs.region);
+  const regionInfoData = regionMeta(region);
+  const stats = getStats(uid, region);
+  const syllabus = getSyllabus(uid, region);
   const reading = pickByDate(READINGS, 0);
-  const playbook = pickByDate(PLAYBOOKS, 2);
+  const regionPlaybooks = PLAYBOOKS.filter((p) => { const rs = p.regions && p.regions.length ? p.regions : ['all']; return rs.includes('all') || rs.includes(region); });
+  const playbook = pickByDate(regionPlaybooks.length ? regionPlaybooks : PLAYBOOKS, 2);
   const sample = pickByDate(ESSAY_SAMPLES, 4);
   const rings = [
     { kind: 'review', title: '间隔复习', done: daily.rec_review || 0, total: dueNow + (daily.rec_review || 0), minutes: Math.max(3, Math.round((dueNow + (daily.rec_review || 0)) * 0.45)), href: '/study?mode=review', cta: '开始复习', subtitle: '趁记忆还在，把快到期的名句、实词拉回来' },
     { kind: 'new', title: '图景新背', done: Math.min(daily.rec_new || 0, targetInfo.target), total: targetInfo.target, minutes: Math.round(targetInfo.target * 1.5), href: '/study?mode=new', cta: '学习新条目', subtitle: targetInfo.reason },
     { kind: 'reading', title: '每日精读', done: (daily.readings || 0) > 0 ? 1 : 0, total: 1, minutes: reading?.minutes || 8, href: `/reading/${reading?.id || ''}`, cta: '开始精读', subtitle: `今日推荐：${reading?.title || ''}` },
-    { kind: 'practice', title: '每日一练', done: (daily.practice || 0) > 0 ? 1 : 0, total: 1, minutes: 12, href: '/practice/set-daily', cta: '去练一组', subtitle: '混合 16 题（单选 / 默写 / 简答），即时解析与模板' },
+    { kind: 'practice', title: '每日一练', done: (daily.practice || 0) > 0 ? 1 : 0, total: 1, minutes: 12, href: '/practice/set-daily', cta: '去练一组', subtitle: `按${regionInfoData.label}结构组卷 · 10 题（选择/默写/简答），即时解析与模板` },
   ];
   const active = rings.filter((r) => r.total > 0);
   const progress = active.length ? Math.round(100 * active.reduce((a, r) => a + Math.min(1, r.done / r.total), 0) / active.length) : 0;
@@ -299,6 +304,7 @@ export function getToday(uid) {
     .map((r) => ({ ...RECITE_MAP.get(r.item_id), progress: serializeMemory(r, now) })).filter((x) => x.id).sort((a, b) => a.progress.retrievability - b.progress.retrievability).slice(0, 4);
   return {
     date: today,
+    region: { id: region, ...regionInfoData },
     summary: {
       userName: prefs.user_name, examDate: prefs.exam_date, daysLeft: daysLeftOf(prefs.exam_date),
       streakDays: streak.streakDays, weeklyActive: streak.weeklyActive, weekGoal: streak.weekGoal,
@@ -306,6 +312,9 @@ export function getToday(uid) {
       mastered: rc.mastered, tracked: rc.tracked, due: dueNow, newTarget: targetInfo.target, newRemaining: Math.max(0, targetInfo.target - (daily.rec_new || 0)),
       avgRetention: rc.avgRetention, estimated: stats.estimated, scoreLabel: stats.scoreLabel,
       reciteTotal: RECITE.length, readingTotal: READINGS.length, playbookTotal: PLAYBOOKS.length, sampleTotal: ESSAY_SAMPLES.length,
+      region, regionLabel: regionInfoData.label, regionFull: regionInfoData.full, structureText: regionInfoData.structureText, reciteNote: regionInfoData.reciteNote,
+      syllabusPassed: syllabus.summary.passed, syllabusTotal: syllabus.summary.totalActive,
+      poemsMastered: syllabus.summary.poems.mastered, poemsTotal: syllabus.summary.poems.total,
     },
     daily, rings, progress, target: targetInfo, dueList,
     todayItem: pickTodayItem(uid), todayReading: reading, todayPlaybook: playbook, todaySample: sample,
@@ -350,17 +359,32 @@ export function submitReading(uid, readingId, { answers = [], durationMs = 0, ho
 }
 
 /* ============================== 题型攻略 ============================== */
-export function getPlaybooks(uid) {
+function pbRegionInfo(p, region) {
+  const regions = p.regions && p.regions.length ? p.regions : ['all'];
+  const isCommon = regions.includes('all');
+  const ownerRegion = isCommon ? '' : regions[0];
+  return {
+    regions, isCommon, ownerRegion,
+    ownerLabel: ownerRegion ? regionLabel(ownerRegion) : '',
+    forRegion: isCommon || regions.includes(region),
+  };
+}
+export function getPlaybooks(uid, region) {
+  const reg = normalizeRegion(region || getUserPrefs(uid).region);
   const progress = new Map(db.prepare('SELECT ref, COUNT(*) c, MAX(created_at) last FROM activity WHERE user_id=? AND kind=\'playbook\' GROUP BY ref').all(uid).map((r) => [r.ref, r]));
   const setsByPb = new Map();
   for (const q of QUESTIONS) for (const s of q.sets || []) { if (s === 'set-daily') continue; setsByPb.set(s, (setsByPb.get(s) || 0) + 1); }
-  return PLAYBOOKS.map((p) => ({ id: p.id, order: p.order, section: p.section, title: p.title, badge: p.badge, genre: p.genre, summary: p.summary, abilities: p.abilities, mnemonic: p.mnemonic, drillCount: setsByPb.get(p.id) || 0, viewed: progress.has(p.id), lastAt: progress.get(p.id)?.last || null }));
+  return PLAYBOOKS.map((p) => {
+    const ri = pbRegionInfo(p, reg);
+    return { id: p.id, order: p.order, section: p.section, title: p.title, badge: p.badge, genre: p.genre, summary: p.summary, plain: p.plain || '', abilities: p.abilities, mnemonic: p.mnemonic, drillCount: setsByPb.get(p.id) || 0, viewed: progress.has(p.id), lastAt: progress.get(p.id)?.last || null, ...ri };
+  });
 }
-export function getPlaybook(uid, id, { markViewed = false } = {}) {
+export function getPlaybook(uid, id, { markViewed = false, region } = {}) {
   const p = PLAYBOOK_MAP.get(id); if (!p) { const e = new Error('攻略不存在'); e.status = 404; throw e; }
+  const reg = normalizeRegion(region || getUserPrefs(uid).region);
   if (markViewed) logActivity(uid, { kind: 'playbook', ref: id, correct: true });
   const drill = QUESTIONS.filter((q) => (q.sets || []).includes(id)).length;
-  return { playbook: p, drillCount: drill, hasSet: SET_MAP.has(id) };
+  return { playbook: p, drillCount: drill, hasSet: SET_MAP.has(id), ...pbRegionInfo(p, reg), region: reg };
 }
 
 /* ============================== 每日一练 / 专项训练 ============================== */
@@ -371,26 +395,86 @@ function publicQuestion(q) {
   // 选择题、默写题不发答案；简答题需要学生写完后对照参考答案自评，由前端隐藏在按钮之后
   return { id: q.id, section: q.section, type: q.type, stem: q.stem, options: q.options || undefined, template: q.template || '', difficulty: q.difficulty || 2, tags: q.tags || [], answerText: q.type === 'short' ? q.answerText : undefined };
 }
-export function getPracticeSets(uid) {
+function bucketSetIds(region) { return regionMeta(region).buckets.map(([id]) => id); }
+/** 按本卷结构组一份「每日一练」：同一卷型同一天题目固定，不同日期轮换 */
+export function buildDailySet(region, date = todayStr()) {
+  const reg = normalizeRegion(region);
+  const buckets = regionMeta(reg).buckets;
+  const seed = Math.abs(dayDiff(date, '2026-01-01'));
+  const used = new Set(); const picked = [];
+  let offset = 0;
+  for (const [setId, count] of buckets) {
+    const pool = QUESTIONS.filter((q) => (q.sets || []).includes(setId));
+    if (!pool.length) continue;
+    const start = (seed + offset * 5) % pool.length; offset += 1;
+    let taken = 0;
+    for (let i = 0; i < pool.length && taken < count; i += 1) {
+      const q = pool[(start + i) % pool.length];
+      if (used.has(q.id)) continue;
+      used.add(q.id); picked.push(q); taken += 1;
+    }
+  }
+  if (picked.length < 10) {
+    const fallback = QUESTIONS.filter((q) => (q.sets || []).includes('set-daily'));
+    for (let i = 0; i < fallback.length && picked.length < 10; i += 1) {
+      const q = fallback[(seed + i) % fallback.length];
+      if (!used.has(q.id)) { used.add(q.id); picked.push(q); }
+    }
+  }
+  return picked.slice(0, 10);
+}
+export function getPracticeSets(uid, region) {
+  const reg = normalizeRegion(region || getUserPrefs(uid).region);
   const rows = db.prepare('SELECT * FROM practice_attempts WHERE user_id=? ORDER BY id DESC').all(uid);
   const bySet = new Map();
   for (const r of rows) { if (!bySet.has(r.set_id)) bySet.set(r.set_id, []); bySet.get(r.set_id).push(r); }
-  return PRACTICE_SETS.map((s) => {
+  const sets = PRACTICE_SETS.map((s) => {
     const list = bySet.get(s.id) || [];
-    const count = QUESTIONS.filter((q) => (q.sets || []).includes(s.id)).length;
+    const count = s.id === 'set-daily' ? 10 : QUESTIONS.filter((q) => (q.sets || []).includes(s.id)).length;
     const best = list.length ? Math.max(...list.map((x) => (x.total ? Math.round((x.score / x.total) * 100) : 0))) : null;
-    return { ...s, count, attempts: list.length, best, lastAt: list[0]?.created_at || null };
+    const owner = setOwnerRegion(s.id);
+    return { ...s, count, attempts: list.length, best, lastAt: list[0]?.created_at || null, ownerRegion: owner, ownerLabel: owner ? regionLabel(owner) : '', forRegion: setAllowedForRegion(s.id, reg) };
   });
+  return { sets, region: { id: reg, ...regionMeta(reg) } };
 }
-export function getPracticeSet(uid, setId) {
-  const s = SET_MAP.get(setId); if (!s) { const e = new Error('题组不存在'); e.status = 404; throw e; }
-  const list = QUESTIONS.filter((q) => (q.sets || []).includes(setId));
+export function getPracticeSet(uid, setId, region) {
+  const reg = normalizeRegion(region || getUserPrefs(uid).region);
   const attempts = db.prepare('SELECT id, score, total, duration_ms, created_at FROM practice_attempts WHERE user_id=? AND set_id=? ORDER BY id DESC LIMIT 5').all(uid, setId);
-  return { set: s, questions: list.map(publicQuestion), attempts };
-}
-export function submitPractice(uid, setId, { answers = {}, durationMs = 0, hour = new Date().getHours() } = {}) {
+  if (setId === 'set-daily') {
+    const list = buildDailySet(reg);
+    const meta = regionMeta(reg);
+    return {
+      set: { id: 'set-daily', title: '每日一练 · 本卷组合', desc: `按${meta.label}结构组卷：${meta.structureText}`, count: list.length },
+      questions: list.map(publicQuestion), attempts,
+      region: { id: reg, label: meta.label, structureText: meta.structureText, reciteNote: meta.reciteNote },
+    };
+  }
   const s = SET_MAP.get(setId); if (!s) { const e = new Error('题组不存在'); e.status = 404; throw e; }
+  if (!setAllowedForRegion(setId, reg)) {
+    const owner = setOwnerRegion(setId);
+    const e = new Error(`「${s.title}」是${owner ? regionLabel(owner) : '其他卷型'}专属专项，当前账号为${regionLabel(reg)}；可在「设置」切换考区后再学`); e.status = 404; throw e;
+  }
   const list = QUESTIONS.filter((q) => (q.sets || []).includes(setId));
+  const owner = setOwnerRegion(setId);
+  return { set: { ...s, ownerRegion: owner, ownerLabel: owner ? regionLabel(owner) : '', forRegion: true }, questions: list.map(publicQuestion), attempts, region: { id: reg, label: regionLabel(reg), structureText: regionMeta(reg).structureText } };
+}
+export function submitPractice(uid, setId, { answers = {}, questionIds = null, durationMs = 0, hour = new Date().getHours(), region } = {}) {
+  const reg = normalizeRegion(region || getUserPrefs(uid).region);
+  let list;
+  if (setId === 'set-daily') {
+    const allowed = new Set([...bucketSetIds(reg), 'set-daily']);
+    if (Array.isArray(questionIds) && questionIds.length) {
+      list = questionIds.map((qid) => QUESTION_MAP.get(String(qid))).filter((q) => q && (q.sets || []).some((x) => allowed.has(x)));
+    }
+    if (!list || !list.length) list = buildDailySet(reg);
+  } else {
+    const s = SET_MAP.get(setId); if (!s) { const e = new Error('题组不存在'); e.status = 404; throw e; }
+    if (!setAllowedForRegion(setId, reg)) {
+      const owner = setOwnerRegion(setId);
+      const e = new Error(`「${s.title}」是${owner ? regionLabel(owner) : '其他卷型'}专属专项，当前账号为${regionLabel(reg)}`); e.status = 404; throw e;
+    }
+    list = QUESTIONS.filter((q) => (q.sets || []).includes(setId));
+  }
   if (!list.length) { const e = new Error('该题组暂无题目'); e.status = 400; throw e; }
   const detail = list.map((q) => {
     const a = answers[q.id] || {};
@@ -527,17 +611,38 @@ const CATEGORY_OF_SET = {
   'set-daily': '综合',
   'pb-xinxi': 'read', 'pb-xiaoshuo': 'read', 'pb-sanwen': 'read',
   'pb-wenyan': 'wenyan', 'pb-shige': 'shige', 'pb-moju': 'accum', 'pb-yuyong1': 'yuyong', 'pb-yuyong2': 'yuyong', 'pb-xiezuo': 'write',
+  'pb-wenxue': 'accum', 'pb-bj-jichu': 'yuyong', 'pb-bj-mingzhu': 'accum', 'pb-bj-weixie': 'write',
+  'pb-sh-jilei': 'accum', 'pb-sh-xiezuo': 'write', 'pb-tj-yuyan': 'yuyong',
 };
-function accuracyByPractice(uid, cat) {
-  const rows = db.prepare('SELECT set_id, score, total FROM practice_attempts WHERE user_id=?').all(uid);
-  const hit = rows.filter((r) => CATEGORY_OF_SET[r.set_id] === cat && r.total > 0);
-  if (!hit.length) return { acc: null, count: hit.length, totalQ: 0 };
-  const s = hit.reduce((a, r) => a + r.score, 0); const t = hit.reduce((a, r) => a + r.total, 0);
-  return { acc: t ? s / t : null, count: hit.length, totalQ: t };
+/** 按「题目所属题组」归因：每日一练（set-daily）里抽到的题也计入对应专项正确率 */
+function practiceAccBySet(uid) {
+  const out = new Map();
+  const rows = db.prepare('SELECT detail_json FROM practice_attempts WHERE user_id=?').all(uid);
+  for (const row of rows) {
+    let detail = []; try { detail = JSON.parse(row.detail_json || '[]'); } catch { detail = []; }
+    for (const d of detail) {
+      const q = QUESTION_MAP.get(d.id); if (!q) continue;
+      for (const sid of q.sets || []) {
+        const a = out.get(sid) || { s: 0, t: 0 };
+        a.t += 1; if (d.correct) a.s += 1; out.set(sid, a);
+      }
+    }
+  }
+  return out;
+}
+function accuracyByPractice(uid, cat, accBySet = practiceAccBySet(uid)) {
+  let s = 0; let t = 0;
+  const hitSets = [];
+  for (const [sid, a] of accBySet.entries()) {
+    if (CATEGORY_OF_SET[sid] === cat && a.t > 0) { s += a.s; t += a.t; hitSets.push(sid); }
+  }
+  return { acc: t ? s / t : null, count: hitSets.length, totalQ: t };
 }
 
-export function getStats(uid) {
+export function getStats(uid, region) {
   const prefs = getUserPrefs(uid);
+  const reg = normalizeRegion(region || prefs.region);
+  const meta = regionMeta(reg); const w = meta.weights;
   const daily = getDailySeries(uid, 14);
   const rc = getReciteCounts(uid);
   const totalXp = getTotalXp(uid); const lv = levelOf(totalXp); const streak = getStreakInfo(uid);
@@ -556,15 +661,17 @@ export function getStats(uid) {
 
   const reciteScore = clamp((rc.mastered + rc.learning * 0.35 + rc.review * 0.65) / Math.max(8, RECITE.length * 0.55), 0, 1);
   const writingScore = clamp((sucai.mastered + sucai.tracked * 0.3) / Math.max(3, sucai.total * 0.6) * 0.6 + (xiezuoAcc.acc ?? 0) * 0.25 + Math.min(0.15, essayRows.length * 0.05), 0, 1);
+  const mkSkill = (key, name, value, detail) => ({ key, name, value: Math.round(value), detail, weight: Math.round(w[key] * 100), fullScore: Math.round(w[key] * 1500) / 10 });
   const skills = [
-    { key: 'accum', name: '积累', value: Math.round(reciteScore * 100), detail: `已掌握 ${rc.mastered} / ${RECITE.length} 条` },
-    { key: 'reading', name: '阅读', value: Math.round((readingAvg ?? 0) * 100), detail: readingRows.length ? `${readingRows.length} 篇精读检测` : '待测' },
-    { key: 'wenyan', name: '文言', value: Math.round((wenyan.acc ?? 0) * 100), detail: wenyan.count ? `${wenyan.count} 次专项` : '待测' },
-    { key: 'shige', name: '鉴赏', value: Math.round((shige.acc ?? 0) * 100), detail: shige.count ? `${shige.count} 次专项` : '待测' },
-    { key: 'yuyong', name: '语用', value: Math.round((yuyong.acc ?? 0) * 100), detail: yuyong.count ? `${yuyong.count} 次专项` : '待测' },
-    { key: 'writing', name: '写作', value: Math.round(writingScore * 100), detail: essayRows.length ? `${essayRows.length} 次范文拆解` : (sucai.tracked ? `素材 ${sucai.mastered}/${sucai.total}` : '待测') },
+    mkSkill('accum', '积累', reciteScore * 100, `已掌握 ${rc.mastered} / ${RECITE.length} 条`),
+    mkSkill('reading', '阅读', (readingAvg ?? 0) * 100, readingRows.length ? `${readingRows.length} 篇精读检测` : '待测'),
+    mkSkill('wenyan', '文言', (wenyan.acc ?? 0) * 100, wenyan.totalQ ? `已练 ${wenyan.totalQ} 题` : '待测'),
+    mkSkill('shige', '鉴赏', (shige.acc ?? 0) * 100, shige.totalQ ? `已练 ${shige.totalQ} 题` : '待测'),
+    mkSkill('yuyong', '语用', (yuyong.acc ?? 0) * 100, yuyong.totalQ ? `已练 ${yuyong.totalQ} 题` : '待测'),
+    mkSkill('writing', '写作', writingScore * 100, essayRows.length ? `${essayRows.length} 次范文拆解` : (sucai.tracked ? `素材 ${sucai.mastered}/${sucai.total}` : '待测')),
   ];
-  const composite = 0.28 * reciteScore + 0.17 * (readingAvg ?? 0) + 0.13 * (wenyan.acc ?? 0) + 0.12 * (shige.acc ?? 0) + 0.12 * (yuyong.acc ?? 0) + 0.11 * writingScore + 0.07 * clamp(streak.totalActiveDays / 14, 0, 1);
+  // 按本卷结构的模块分值权重估算（六维权重随考区不同：如上海卷写作 45%、北京卷名著与默写计入积累）
+  const composite = (w.accum * reciteScore + w.reading * (readingAvg ?? 0) + w.wenyan * (wenyan.acc ?? 0) + w.shige * (shige.acc ?? 0) + w.yuyong * (yuyong.acc ?? 0) + w.writing * writingScore) * (0.93 + 0.07 * clamp(streak.totalActiveDays / 14, 0, 1));
   let estimated = Math.round(55 + 95 * composite);
   if (!rc.tracked && !readingRows.length && !practiceRows.length && !essayRows.length) estimated = 0;
   const scoreLabel = !estimated ? '完成首次学习后生成' : estimated < 75 ? '基础待夯实' : estimated < 90 ? '稳中求进' : estimated < 105 ? '中档突破期' : estimated < 118 ? '冲刺一本段位' : estimated < 130 ? '高分冲刺段位' : '顶尖水平';
@@ -584,6 +691,8 @@ export function getStats(uid) {
     estimated, scoreLabel, skills, daily, weakItems, recentActivity, readingHistory, practiceHistory,
     totals: { readingAttempts: readingRows.length, practiceAttempts: practiceRows.length, essayAttempts: essayRows.length, feihuaSessions: db.prepare('SELECT COUNT(*) c FROM feihua_sessions WHERE user_id=?').get(uid).c },
     achievements: getAchievements(uid, { rc, daily, streak, readingRows, practiceRows, essayRows }),
+    region: { id: reg, label: meta.label, full: meta.full, structureText: meta.structureText, reciteNote: meta.reciteNote, weights: w },
+    poems: poemCoverage(uid),
   };
   result.recommendations = getRecommendations(uid, result);
   return result;
@@ -616,7 +725,7 @@ export function getRecommendations(uid, stats) {
   else if (stats.recite.tracked === 0) recs.push({ tone: 'green', title: '从 8 张图景背记卡开始', desc: '先看画面、读钩子，再按真实感受评分，系统会自动安排下一次复习。', href: '/study?mode=new', cta: '开始背诵' });
   else recs.push({ tone: 'green', title: '今日到期已清空，可以加一点新内容', desc: '记忆负荷较低时适当加 2–4 条新内容，稳定性增长最快。', href: '/study?mode=new', cta: '学新条目' });
 
-  const kindOrder = ['mingju', 'shici', 'xuci', 'chengyu', 'changshi', 'sucai'];
+  const kindOrder = ['mingju', 'shici', 'xuci', 'wenxue', 'changshi', 'chengyu', 'ziyin', 'yuyong', 'sucai'];
   const weakKind = kindOrder.map((k) => ({ k, v: stats.recite.byKind[k] })).filter((x) => x.v).sort((a, b) => (a.v.mastered / Math.max(1, a.v.total)) - (b.v.mastered / Math.max(1, b.v.total)))[0];
   if (weakKind) {
     const meta = RECITE_KINDS.find((k) => k.id === weakKind.k);
@@ -625,11 +734,103 @@ export function getRecommendations(uid, stats) {
   if (stats.totals.readingAttempts === 0) recs.push({ tone: 'blue', title: '做一次精读，打通输入', desc: '推荐《登高》：一首八句皆对的七律巅峰，配 3 道检测题与名师赏析。', href: '/reading/read-denggao', cta: '开始精读' });
   else if (stats.totals.readingAttempts < 3) recs.push({ tone: 'blue', title: '本周精读还差一点', desc: '精读先看导读与注释，再读赏析，最后做题检测“读懂了没有”。', href: '/reading', cta: '挑一篇' });
 
-  if (stats.totals.practiceAttempts === 0) recs.push({ tone: 'orange', title: '试一次每日一练', desc: '混合 6 题，选择/默写/简答都有；做完立刻看解析与答题模板。', href: '/practice/set-daily', cta: '去练一组' });
+  if (stats.totals.practiceAttempts === 0) recs.push({ tone: 'orange', title: '试一次每日一练', desc: '按你所在卷型组卷 10 题，选择/默写/简答都有；做完立刻看解析与答题模板。', href: '/practice/set-daily', cta: '去练一组' });
   else if (stats.totals.practiceAttempts < 5) recs.push({ tone: 'orange', title: '再练一组专项', desc: '按薄弱题型选专项：文言文翻译、诗歌炼字、语用病句各来一组。', href: '/practice', cta: '选专项' });
 
   if (stats.totals.essayAttempts === 0) recs.push({ tone: 'teal', title: '读一篇标杆范文', desc: '看范文如何设分论点、如何“一例三析”，再用自己的话写一段仿写。', href: '/essay', cta: '去作文工坊' });
+  const regionHint = {
+    bj: { tone: 'teal', title: '北京卷专属：名著阅读 + 微写作', desc: '北京卷有 10 分《红楼梦》名著阅读、10 分微写作与 50 分大作文；先看名著攻略，再练一段微写作。', href: '/playbook/pb-bj-mingzhu', cta: '看名著攻略' },
+    sh: { tone: 'teal', title: '上海卷专属：写作 70 分思辨', desc: '上海卷写作占 46.7%，现代文与文言文各 30 分以上；先看「思辨写作」模板，再过一遍积累运用。', href: '/playbook/pb-sh-xiezuo', cta: '看写作攻略' },
+    tj: { tone: 'teal', title: '天津卷专属：主观语用 + 图文转换', desc: '天津卷语用分两处考：第Ⅰ卷语段综合（9 分）+ 第Ⅱ卷主观语用（10 分），补写、概括、图文转换都会出现。', href: '/playbook/pb-tj-yuyan', cta: '看语用攻略' },
+  }[stats.region?.id];
+  if (regionHint) recs.splice(Math.min(1, recs.length), 0, regionHint);
   return recs.slice(0, 4);
+}
+
+/* ============================== 课标 72 篇覆盖与考纲考点地图 ============================== */
+function poemItems(poem) {
+  const keys = poem.keys && poem.keys.length ? poem.keys : [poem.name];
+  return RECITE.filter((it) => it.kind === 'mingju' && keys.some((k) => `${it.source || ''} ${it.title || ''}`.includes(k)));
+}
+export function poemCoverage(uid, withDetails = false) {
+  const rows = getMemoryRows(uid); const byId = new Map(rows.map((r) => [r.item_id, r]));
+  let covered = 0; let mastered = 0; let started = 0;
+  const byGroup = {};
+  const details = [];
+  for (const p of POEMS) {
+    const items = poemItems(p);
+    const states = items.map((it) => byId.get(it.id)).filter(Boolean);
+    const isCovered = items.length > 0;
+    const isStarted = states.length > 0;
+    const isMastered = states.some((r) => r.state === 'mastered');
+    if (isCovered) covered += 1; if (isStarted) started += 1; if (isMastered) mastered += 1;
+    const g = byGroup[p.group] || (byGroup[p.group] = { total: 0, covered: 0, started: 0, mastered: 0 });
+    g.total += 1; if (isCovered) g.covered += 1; if (isStarted) g.started += 1; if (isMastered) g.mastered += 1;
+    if (withDetails) details.push({ name: p.name, author: p.author, group: p.group, stage: p.stage, covered: isCovered, started: isStarted, mastered: isMastered, items: items.length });
+  }
+  const out = { total: POEMS.length, covered, started, mastered, byGroup };
+  if (withDetails) out.details = details;
+  return out;
+}
+
+/** 考纲考点地图：按本卷结构计算每个考点的掌握度、通关状态与下一步建议 */
+export function getSyllabus(uid, region) {
+  const reg = normalizeRegion(region || getUserPrefs(uid).region);
+  const meta = regionMeta(reg);
+  const rc = getReciteCounts(uid);
+  const setAcc = practiceAccBySet(uid);
+  const essayCount = db.prepare('SELECT COUNT(*) c FROM essay_attempts WHERE user_id=?').get(uid).c;
+  const readingRow = db.prepare('SELECT COUNT(*) c, AVG(CASE WHEN total>0 THEN CAST(score AS REAL)/total ELSE 0 END) a FROM reading_attempts WHERE user_id=?').get(uid);
+
+  const points = (SYLLABUS.points || []).map((pt) => {
+    const regs = pt.regions && pt.regions.length ? pt.regions : ['all'];
+    const active = regs.includes('all') || regs.includes(reg);
+    let mastery = 0; const evidence = [];
+    if (pt.sets && pt.sets.length) {
+      let s = 0; let t = 0;
+      for (const sid of pt.sets) { const a = setAcc.get(sid); if (a) { s += a.s; t += a.t; } }
+      if (t > 0) { const acc = s / t; const conf = Math.min(1, t / 4); mastery = Math.max(mastery, acc * conf); evidence.push(`专项正确率 ${Math.round(acc * 100)}%（${t} 题）`); }
+    }
+    if (pt.reciteKinds && pt.reciteKinds.length) {
+      let mastered = 0; let tracked = 0; let total = 0; let weighted = 0;
+      for (const k of pt.reciteKinds) { const v = rc.byKind[k]; if (!v) continue; total += v.total; mastered += v.mastered; tracked += v.tracked; weighted += v.mastered + 0.35 * Math.max(0, v.tracked - v.mastered); }
+      if (tracked > 0) { const ratio = clamp(weighted / Math.max(1, total * 0.55), 0, 1); mastery = Math.max(mastery, ratio); evidence.push(`已掌握 ${mastered}/${total} 条`); }
+      else if (total > 0 && mastery === 0) evidence.push(`待开始（共 ${total} 条）`);
+    }
+    if (pt.readings && readingRow.c > 0) { mastery = Math.max(mastery, clamp((readingRow.a || 0), 0, 1)); evidence.push(`${readingRow.c} 篇精读检测`); }
+    if (pt.key === 'xz-shenti' && essayCount > 0) { mastery = Math.max(mastery, Math.min(0.6, essayCount * 0.15)); evidence.push(`${essayCount} 次范文仿写`); }
+    if (!active) { mastery = 0; }
+    const status = !active ? 'excluded' : mastery >= 0.8 ? 'passed' : mastery > 0.02 ? 'learning' : 'todo';
+    return {
+      ...pt, active, mastery: Math.round(mastery * 100), status,
+      evidence: evidence.length ? evidence.join('；') : (active ? '尚未开始' : `${regionLabel(regs[0])}专属考点，当前卷型不考`),
+    };
+  });
+  const modules = (SYLLABUS.modules || []).map((m) => {
+    const ps = points.filter((p) => p.module === m.id);
+    const activePs = ps.filter((p) => p.active);
+    const mastery = activePs.length ? activePs.reduce((a, p) => a + p.mastery, 0) / activePs.length : 0;
+    return { ...m, points: ps, total: ps.length, activeTotal: activePs.length, passed: activePs.filter((p) => p.status === 'passed').length, mastery: Math.round(mastery) };
+  });
+  const activePoints = points.filter((p) => p.active);
+  const passed = activePoints.filter((p) => p.status === 'passed').length;
+  const learning = activePoints.filter((p) => p.status === 'learning').length;
+  const poems = poemCoverage(uid, true);
+  const nextPoints = activePoints.filter((p) => p.status !== 'passed')
+    .sort((a, b) => a.mastery - b.mastery || (b.frequency || 0) - (a.frequency || 0)).slice(0, 3)
+    .map((p) => ({ id: p.id, name: p.name, mastery: p.mastery, module: p.module, plain: p.plain }));
+  return {
+    region: { id: reg, label: meta.label, full: meta.full, structureText: meta.structureText, reciteNote: meta.reciteNote },
+    modules,
+    summary: {
+      totalActive: activePoints.length, passed, learning, todo: activePoints.length - passed - learning,
+      mastery: activePoints.length ? Math.round(activePoints.reduce((a, p) => a + p.mastery, 0) / activePoints.length) : 0,
+      poems: { total: poems.total, covered: poems.covered, started: poems.started, mastered: poems.mastered, byGroup: poems.byGroup },
+      nextPoints,
+    },
+    poems,
+    howTo: SYLLABUS.howTo || [],
+  };
 }
 
 /* ============================== 记忆实验室 ============================== */
@@ -693,7 +894,7 @@ export function getCampaign(uid) {
     active: p.id === (stage === 1 ? 'foundation' : stage === 2 ? 'breakthrough' : 'sprint'),
   }));
   const totalProgress = Math.round(phases.reduce((a, p) => a + p.progress, 0) / phases.length);
-  return { day: Math.max(1, 100 - daysLeft), daysLeft, stage, phases, totalProgress, activeToday: daily.xp > 0, stats: { mastered: stats.recite.mastered, estimated: stats.estimated, scoreLabel: stats.scoreLabel } };
+  return { day: Math.max(1, 100 - daysLeft), daysLeft, stage, phases, totalProgress, activeToday: daily.xp > 0, region: stats.region, stats: { mastered: stats.recite.mastered, estimated: stats.estimated, scoreLabel: stats.scoreLabel } };
 }
 
 /* ============================== 飞花令 ============================== */

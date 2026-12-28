@@ -3,16 +3,17 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  db, ROOT, RECITE, RECITE_MAP, RECITE_KINDS, READINGS, PLAYBOOKS, ESSAY_PROMPTS, ESSAY_SAMPLES, PRACTICE_SETS, QUESTIONS,
+  db, ROOT, RECITE, RECITE_MAP, RECITE_KINDS, READINGS, PLAYBOOKS, ESSAY_PROMPTS, ESSAY_SAMPLES, PRACTICE_SETS, QUESTIONS, SYLLABUS, POEMS,
   initDefaultUser, createUser, verifyUser, getUserById, publicUser, createToken, getUserIdByToken, deleteToken, changePassword,
-  getUserPrefs, setUserPref, resetUserData, DEFAULT_USER, getSetting, setSetting,
+  getUserPrefs, setUserPref, resetUserData, DEFAULT_USER, getSetting, setSetting, resolveRegionInput,
 } from './db.js';
 import {
   getToday, getStats, getMemoryLab, getPlan, togglePlanTask, getCampaign, buildQueue, studyItem, getMemoryRow, serializeMemory, previewRatings,
   getReadingList, getReading, submitReading, getPlaybooks, getPlaybook,
   getPracticeSets, getPracticeSet, submitPractice, getEssays, getEssaySample, submitEssayAttempt,
-  exportUserData, ensurePlan, todayStr, logActivity, getFeihuaPool, recordFeihua, RECITE_ORDERED,
+  exportUserData, ensurePlan, todayStr, logActivity, getFeihuaPool, recordFeihua, RECITE_ORDERED, getSyllabus,
 } from './engine.js';
+import { REGIONS, REGION_META, PROVINCES, normalizeRegion, regionMeta, regionLabel } from './regions.js';
 import { decryptLicense, evaluateLicensePayload, formatCnDate, activationMessage, licenseRequiredPayload, LICENSE_CONTACT, LICENSE_REQUIRED_MESSAGE, LICENSE_PLAN } from './license.js';
 import { getLicenseStatus, publicLicenseStatus } from './licenseService.js';
 import { llmStream, testConnection, testConnectionWithKey, systemAssistant, promptExplainQuestion, promptExplainRecite, promptEssayReview, promptReportAdvice } from './ai.js';
@@ -44,7 +45,7 @@ app.use((req, res, next) => {
   const uid = getUserIdByToken(token);
   const user = uid ? getUserById(uid) : null;
   if (!user) return res.status(401).json({ error: '未登录或登录已过期' });
-  req.user = user; req.uid = user.id; req.token = token;
+  req.user = user; req.uid = user.id; req.token = token; req.region = normalizeRegion(user.region);
   next();
 });
 
@@ -59,13 +60,14 @@ app.use('/api/ai', requireLicense);
 /* ---------------- 基础与鉴权 ---------------- */
 app.get('/api/health', (req, res) => res.json({
   ok: true, time: new Date().toISOString(),
-  recite: RECITE.length, readings: READINGS.length, playbooks: PLAYBOOKS.length, essayPrompts: ESSAY_PROMPTS.length, essaySamples: ESSAY_SAMPLES.length, sets: PRACTICE_SETS.length, questions: QUESTIONS.length,
+  recite: RECITE.length, readings: READINGS.length, playbooks: PLAYBOOKS.length, essayPrompts: ESSAY_PROMPTS.length, essaySamples: ESSAY_SAMPLES.length,
+  sets: PRACTICE_SETS.length, questions: QUESTIONS.length, syllabusPoints: (SYLLABUS.points || []).length, poems: POEMS.length, regions: REGIONS.length,
 }));
 
 app.post('/api/auth/register', wrap(async (req, res) => {
-  const { username, password, displayName } = req.body || {};
+  const { username, password, displayName, region, province } = req.body || {};
   try {
-    const user = createUser({ username, password, displayName: displayName || username });
+    const user = createUser({ username, password, displayName: displayName || username, region, province });
     const token = createToken(user.id); setAuthCookie(res, token);
     res.json({ user: publicUser(user) });
   } catch (e) { res.status(400).json({ error: e.message }); }
@@ -83,7 +85,12 @@ app.post('/api/auth/logout', wrap(async (req, res) => {
 }));
 app.get('/api/auth/me', wrap(async (req, res) => {
   const token = parseCookies(req).chn_token; const uid = getUserIdByToken(token); const user = uid ? getUserById(uid) : null;
-  res.json({ user: publicUser(user), defaultAccount: user ? null : { username: DEFAULT_USER.username, password: DEFAULT_USER.password } });
+  res.json({
+    user: publicUser(user),
+    defaultAccount: user ? null : { username: DEFAULT_USER.username, password: DEFAULT_USER.password },
+    regions: REGIONS.map((id) => ({ id, label: regionMeta(id).label, full: regionMeta(id).full, structureText: regionMeta(id).structureText })),
+    provinces: PROVINCES,
+  });
 }));
 app.post('/api/account/password', wrap(async (req, res) => {
   const { oldPassword, newPassword } = req.body || {};
@@ -94,7 +101,15 @@ app.post('/api/account/password', wrap(async (req, res) => {
 /* ---------------- 设置与数据 ---------------- */
 function publicSettings(req) {
   const p = getUserPrefs(req.uid);
-  return { username: req.user.username, displayName: req.user.displayName, ...p, daily_minutes: Number(p.daily_minutes), target_score: Number(p.target_score), new_per_day: Number(p.new_per_day), reciteCount: RECITE.length, llm_model: 'deepseek-chat', license: publicLicenseStatus(getLicenseStatus()) };
+  const reg = normalizeRegion(p.region);
+  return {
+    username: req.user.username, displayName: req.user.displayName, ...p,
+    region: reg, province: p.province || '', regionLabel: regionLabel(reg), regionFull: regionMeta(reg).full, structureText: regionMeta(reg).structureText,
+    regions: REGIONS.map((id) => ({ id, label: regionMeta(id).label, full: regionMeta(id).full, structureText: regionMeta(id).structureText })),
+    provinces: PROVINCES,
+    daily_minutes: Number(p.daily_minutes), target_score: Number(p.target_score), new_per_day: Number(p.new_per_day),
+    reciteCount: RECITE.length, llm_model: 'deepseek-chat', license: publicLicenseStatus(getLicenseStatus()),
+  };
 }
 app.get('/api/settings', wrap(async (req, res) => res.json(publicSettings(req))));
 app.put('/api/settings', wrap(async (req, res) => {
@@ -109,7 +124,22 @@ app.put('/api/settings', wrap(async (req, res) => {
   if (b.daily_minutes !== undefined) { const n = Number(b.daily_minutes); if (!Number.isFinite(n) || n < 10 || n > 120) return res.status(400).json({ error: '每日时长应在 10–120 分钟之间' }); next.daily_minutes = String(Math.round(n)); }
   if (b.target_score !== undefined) { const n = Number(b.target_score); if (!Number.isFinite(n) || n < 60 || n > 150) return res.status(400).json({ error: '目标分数应在 60–150 之间' }); next.target_score = String(Math.round(n)); }
   if (b.new_per_day !== undefined) { const n = Number(b.new_per_day); if (!Number.isFinite(n) || n < 4 || n > 16) return res.status(400).json({ error: '每日新背应在 4–16 之间' }); next.new_per_day = String(Math.round(n)); }
+  if (b.region !== undefined || b.province !== undefined) {
+    const cur = getUserPrefs(req.uid);
+    let prov = b.province !== undefined ? String(b.province || '').trim() : (cur.province || '');
+    let reg = b.region !== undefined ? String(b.region || '').trim() : normalizeRegion(cur.region);
+    if (b.province !== undefined && b.region === undefined && prov) { const p = PROVINCES.find((x) => x.id === prov); if (p) reg = p.region; }
+    if (b.region !== undefined && b.province === undefined) {
+      // 只切换卷型时：自动匹配直辖市/清掉与新卷型不匹配的旧省份
+      if (['bj', 'tj', 'sh'].includes(reg)) prov = { bj: 'beijing', tj: 'tianjin', sh: 'shanghai' }[reg];
+      else { const p = PROVINCES.find((x) => x.id === prov); if (!p || p.region !== reg) prov = ''; }
+    }
+    let input;
+    try { input = resolveRegionInput(reg, prov); } catch (e) { return res.status(400).json({ error: e.message }); }
+    next.region = input.region; next.province = input.province;
+  }
   for (const [k, v] of Object.entries(next)) setUserPref(req.uid, k, v);
+  if (next.region || next.province !== undefined) db.prepare('UPDATE users SET region=? WHERE id=?').run(getUserPrefs(req.uid).region, req.uid);
   if (Object.keys(next).length) db.prepare('DELETE FROM plan_tasks WHERE user_id=? AND date>=?').run(req.uid, todayStr());
   res.json(publicSettings(req));
 }));
@@ -124,7 +154,7 @@ app.get('/api/export', wrap(async (req, res) => {
 /* ---------------- 背记馆 ---------------- */
 app.get('/api/recite/meta', (req, res) => res.json({ kinds: RECITE_KINDS, total: RECITE.length }));
 app.get('/api/recite', wrap(async (req, res) => {
-  const { q = '', kind = '', status = 'all', sort = 'default', limit = '60', offset = '0' } = req.query;
+  const { q = '', kind = '', status = 'all', sort = 'default', scope = '', limit = '60', offset = '0' } = req.query;
   const now = Date.now();
   const memRows = db.prepare('SELECT * FROM item_memory WHERE user_id=?').all(req.uid);
   const memMap = new Map(memRows.map((r) => [r.item_id, r]));
@@ -144,6 +174,7 @@ app.get('/api/recite', wrap(async (req, res) => {
   const ql = String(q).trim().toLowerCase();
   if (kind) items = items.filter((i) => i.kind === kind);
   if (ql) items = items.filter((i) => `${i.title}${i.front}${i.source}${i.zh}${(i.tags || []).join('')}`.toLowerCase().includes(ql));
+  if (String(scope) === '72') items = items.filter((i) => i.kind === 'mingju' && POEMS.some((p) => (p.keys || [p.name]).some((k) => `${i.source || ''} ${i.title || ''}`.includes(k))));
   if (status === 'new') items = items.filter((i) => i.state === 'new');
   else if (status === 'due') items = items.filter((i) => i.due);
   else if (status === 'learning') items = items.filter((i) => i.state === 'learning');
@@ -178,9 +209,10 @@ app.post('/api/recite/:id/review', wrap(async (req, res) => {
   res.json(studyItem(req.uid, String(req.params.id || ''), { rating: Number(rating), responseMs: Number(responseMs) || 0 }));
 }));
 app.get('/api/today', wrap(async (req, res) => { res.json(getToday(req.uid)); }));
-app.get('/api/stats', wrap(async (req, res) => { res.json(getStats(req.uid)); }));
+app.get('/api/stats', wrap(async (req, res) => { res.json(getStats(req.uid, req.region)); }));
 app.get('/api/memory', wrap(async (req, res) => { res.json(getMemoryLab(req.uid)); }));
 app.get('/api/campaign', wrap(async (req, res) => { res.json(getCampaign(req.uid)); }));
+app.get('/api/syllabus', wrap(async (req, res) => { res.json(getSyllabus(req.uid, req.region)); }));
 
 /* ---------------- 学习计划 ---------------- */
 app.get('/api/plan', wrap(async (req, res) => { res.json(getPlan(req.uid)); }));
@@ -199,15 +231,19 @@ app.post('/api/readings/:id/submit', wrap(async (req, res) => {
 }));
 
 /* ---------------- 题型攻略 ---------------- */
-app.get('/api/playbooks', wrap(async (req, res) => { res.json({ playbooks: getPlaybooks(req.uid), total: PLAYBOOKS.length }); }));
-app.get('/api/playbooks/:id', wrap(async (req, res) => { res.json(getPlaybook(req.uid, req.params.id, { markViewed: String(req.query.view || '') === '1' })); }));
+app.get('/api/playbooks', wrap(async (req, res) => {
+  const list = getPlaybooks(req.uid, req.region);
+  res.json({ playbooks: list, total: list.length, region: { id: req.region, ...regionMeta(req.region) } });
+}));
+app.get('/api/playbooks/:id', wrap(async (req, res) => { res.json(getPlaybook(req.uid, req.params.id, { markViewed: String(req.query.view || '') === '1', region: req.region })); }));
 
 /* ---------------- 每日一练 / 专项训练 ---------------- */
-app.get('/api/practice/sets', wrap(async (req, res) => { res.json({ sets: getPracticeSets(req.uid) }); }));
-app.get('/api/practice/sets/:id', wrap(async (req, res) => { res.json(getPracticeSet(req.uid, req.params.id)); }));
+app.get('/api/practice/sets', wrap(async (req, res) => { res.json(getPracticeSets(req.uid, req.region)); }));
+app.get('/api/practice/sets/:id', wrap(async (req, res) => { res.json(getPracticeSet(req.uid, req.params.id, req.region)); }));
 app.post('/api/practice/sets/:id/submit', wrap(async (req, res) => {
   const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
-  res.json(submitPractice(req.uid, req.params.id, { answers, durationMs: Number(req.body?.durationMs) || 0 }));
+  const questionIds = Array.isArray(req.body?.questionIds) ? req.body.questionIds.slice(0, 40).map((x) => String(x)) : null;
+  res.json(submitPractice(req.uid, req.params.id, { answers, questionIds, durationMs: Number(req.body?.durationMs) || 0, region: req.region }));
 }));
 
 /* ---------------- 作文工坊 ---------------- */
@@ -262,7 +298,7 @@ app.post('/api/ai/chat', wrap(async (req, res) => {
   const messages = cleanMessages(req.body?.messages, 16);
   if (!messages.length) return res.status(400).json({ error: '消息不能为空' });
   logActivity(req.uid, { kind: 'ai', ref: 'chat' });
-  await llmStream(res, [systemAssistant(), ...messages], { maxTokens: 1800, temperature: 0.5 });
+  await llmStream(res, [systemAssistant(regionLabel(req.region)), ...messages], { maxTokens: 1800, temperature: 0.5 });
 }));
 
 app.post('/api/ai/explain', wrap(async (req, res) => {
@@ -290,7 +326,7 @@ app.post('/api/ai/explain', wrap(async (req, res) => {
     logActivity(req.uid, { kind: 'ai', ref: 'explain:recite' });
     await llmStream(res, messages, { maxTokens: 1600, temperature: 0.55 });
   } else if (kind === 'report') {
-    const stats = getStats(req.uid);
+    const stats = getStats(req.uid, req.region);
     logActivity(req.uid, { kind: 'ai', ref: 'explain:report' });
     await llmStream(res, promptReportAdvice(stats, getUserPrefs(req.uid)), { maxTokens: 1800, temperature: 0.5 });
   } else return res.status(400).json({ error: '不支持的讲解类型' });

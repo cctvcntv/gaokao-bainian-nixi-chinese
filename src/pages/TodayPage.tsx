@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
-import { ArrowRight, BookOpen, CheckCircle2, Clock3, Flame, RotateCcw, Sparkles, Target, Trophy, Zap, ChevronRight, Brain, Library, ClipboardCheck, Compass, Feather, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Clock3, Flame, RotateCcw, Sparkles, Target, Trophy, Zap, ChevronRight, Brain, Library, ClipboardCheck, Compass, Feather, ArrowUpRight, MapPin } from 'lucide-react';
 import { apiGet, greeting, todayLabel } from '../api';
 import { Loading, Ring, Bar as MiniBar } from '../components/ui';
 import ReciteArt from '../components/ReciteArt';
 
 const RING_ICONS: Record<string, any> = { review: RotateCcw, new: Sparkles, reading: BookOpen, practice: ClipboardCheck };
+const KIND_NAME: Record<string, string> = { mingju: '大纲古诗文', shici: '文言实词', xuci: '文言虚词', wenxue: '文学常识', changshi: '文化常识', chengyu: '易错成语', ziyin: '字音字形', yuyong: '语用规则', sucai: '作文素材' };
 
 export default function TodayPage() {
   const nav = useNavigate();
@@ -41,10 +42,14 @@ export default function TodayPage() {
                 : `今日建议 ${today.prefs.daily_minutes} 分钟：先清到期复习，再学 ${target.target} 条图景新内容，然后精读一篇、练一组题。每一步都有即时反馈。`}
             </div>
             <div className="hero-pills">
+              <span className="hero-pill"><MapPin size={13} /> {summary.regionLabel}</span>
               <span className="hero-pill"><Clock3 size={13} /> 距高考 {summary.daysLeft} 天</span>
               <span className="hero-pill"><Flame size={13} /> 连续学习 {summary.streakDays} 天</span>
               <span className="hero-pill"><Trophy size={13} /> Lv.{summary.level} · {summary.xp} XP</span>
               <span className="hero-pill"><Brain size={13} /> 平均保持率 {Math.round(summary.avgRetention * 100)}%</span>
+            </div>
+            <div className="hero-struct">
+              本卷结构：{summary.structureText} · 考点通关 {summary.syllabusPassed}/{summary.syllabusTotal} · 课标 72 篇已掌握 {summary.poemsMastered}/{summary.poemsTotal}
             </div>
             <div className="hero-cta">
               <button className="btn btn-light btn-lg" onClick={() => nav(nextRing.href)}>
@@ -179,6 +184,10 @@ export default function TodayPage() {
           </div>
 
           <div className="mini-link-row">
+            <button className="mini-link" onClick={() => nav('/syllabus')}>
+              <Target size={18} color="var(--teal)" />
+              <span><b>考点地图 · 通关 {summary.syllabusPassed}/{summary.syllabusTotal}</b><span>考纲 42 个考点 · 人话解读 + 掌握度</span></span>
+            </button>
             <button className="mini-link" onClick={() => nav(`/playbook/${todayPlaybook.id}`)}>
               <Compass size={18} color="var(--violet)" />
               <span><b>今日题型 · {todayPlaybook.title}</b><span>{todayPlaybook.badge} · {todayPlaybook.section}</span></span>
@@ -197,7 +206,7 @@ export default function TodayPage() {
                 <div className="card-title">今日一条</div>
                 <div className="card-sub">{todayItem.progress ? '从你最需要巩固的条目里选出' : '第一张图景背记卡'}</div>
               </div>
-              <span className="badge badge-coral">{(todayItem.kind === 'mingju' ? '名篇名句' : todayItem.kind === 'shici' ? '文言实词' : todayItem.kind === 'xuci' ? '文言虚词' : todayItem.kind === 'chengyu' ? '易错成语' : todayItem.kind === 'changshi' ? '文化常识' : '作文素材')}</span>
+              <span className="badge badge-coral">{KIND_NAME[todayItem.kind] || '背记'}</span>
             </div>
             <div className="today-art" onClick={() => nav(`/recite/${todayItem.id}`)}>
               <ReciteArt scene={todayItem.scene} palette={todayItem.palette} caption={todayItem.caption} glyph={glyph} />

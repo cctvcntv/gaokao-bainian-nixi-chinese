@@ -23,8 +23,8 @@ export default function ReportPage() {
     <div>
       <PageHead
         title="学情报告"
-        sub="用数据看进步：六维能力、记忆保持率、精读与练习记录、14 天节奏、薄弱条目与成就。不靠感觉判断，每一天的努力都能在报告里看见。"
-        actions={<button className="btn btn-primary btn-sm" onClick={() => nav('/tutor?tab=report')}><Sparkles size={15} /> AI 学情建议</button>}
+        sub={`用数据看进步：按${data.region?.label || '本卷'}结构加权的六维能力、记忆保持率、课标 72 篇掌握、精读与练习记录、14 天节奏、薄弱条目与成就。`}
+        actions={<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn btn-soft btn-sm" onClick={() => nav('/syllabus')}><Target size={14} /> 考点地图</button><button className="btn btn-primary btn-sm" onClick={() => nav('/tutor?tab=report')}><Sparkles size={15} /> AI 学情建议</button></div>}
       />
 
       <div className="rp-hero">
@@ -36,12 +36,13 @@ export default function ReportPage() {
         </Ring>
         <div className="rp-hero-main">
           <div className="rp-hero-title">{data.estimated ? data.scoreLabel : '完成首次学习后生成学情画像'}</div>
-          <div className="rp-hero-sub">目标 {data.targetScore} 分 · 距 {data.examDate} 还有 {data.daysLeft} 天。预估分由六维能力加权估算，仅用于观察趋势，不代表真实高考成绩。</div>
+          <div className="rp-hero-sub">目标 {data.targetScore} 分 · 距 {data.examDate} 还有 {data.daysLeft} 天 · 考区：{data.region?.label}（{data.region?.structureText}）。预估分按本卷结构加权估算，仅用于观察趋势，不代表真实高考成绩。</div>
           <div className="rp-pills">
             <span className="rp-pill"><Flame size={13} /> 连续 {data.streakDays} 天（最佳 {data.bestStreak} 天）</span>
             <span className="rp-pill"><Trophy size={13} /> Lv.{data.level} · {data.xp} XP</span>
             <span className="rp-pill"><Brain size={13} /> 平均保持率 {Math.round((data.recite.avgRetention || 0) * 100)}%</span>
             <span className="rp-pill"><Clock3 size={13} /> 本周活跃 {data.weeklyActive} 天</span>
+            <span className="rp-pill"><BookOpen size={13} /> 课标 72 篇：掌握 {data.poems?.mastered || 0}/72</span>
           </div>
         </div>
       </div>
@@ -73,12 +74,12 @@ export default function ReportPage() {
       <div className="two-col mt-4">
         <div>
           <div className="card">
-            <div className="card-title"><BarChart3 size={17} /> 六维能力</div>
-            <div className="card-sub">积累 / 阅读 / 文言 / 鉴赏 / 语用 / 写作——按真实练习与记忆数据计算</div>
+            <div className="card-title"><BarChart3 size={17} /> 六维能力 <span className="small muted" style={{ fontWeight: 400 }}>· 按{data.region?.label}结构加权</span></div>
+            <div className="card-sub">积累 / 阅读 / 文言 / 鉴赏 / 语用 / 写作——按真实练习与记忆数据计算；右侧为该项在本卷的权重与对应分值</div>
             <div className="rp-skills">
               {(data.skills || []).map((s: any) => (
                 <div key={s.key} className="rp-skill">
-                  <div className="rp-skill-head"><span>{s.name}</span><b>{s.value}</b></div>
+                  <div className="rp-skill-head"><span>{s.name}<em className="rp-skill-weight">权重 {s.weight ?? '—'}% · 约 {s.fullScore ?? '—'} 分</em></span><b>{s.value}</b></div>
                   <MiniBar value={s.value / 100} height={7} color={s.value >= 80 ? 'var(--green)' : s.value >= 50 ? 'var(--violet)' : 'var(--amber)'} />
                   <div className="rp-skill-detail">{s.detail}</div>
                 </div>
@@ -146,6 +147,27 @@ export default function ReportPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          <div className="card mt-4">
+            <div className="row between wrap">
+              <div>
+                <div className="card-title"><BookOpen size={17} /> 课标 72 篇掌握</div>
+                <div className="card-sub">题库覆盖 {data.poems?.covered || 0}/72 篇 · 已开始 {data.poems?.started || 0} · 已掌握 {data.poems?.mastered || 0}</div>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => nav('/recite?scope=72')}>去背 72 篇 <ArrowRight size={13} /></button>
+            </div>
+            <div className="sy-poem-groups mt-2">
+              {['文', '诗'].map((g) => {
+                const d = data.poems?.byGroup?.[g] || { total: 0, mastered: 0, covered: 0 };
+                return (
+                  <div key={g} className="sy-poem-group">
+                    <div className="row between"><span className="strong">{g === '文' ? '文言文 32 篇' : '诗词曲 40 首'}</span><span className="small muted">{d.mastered}/{d.total}</span></div>
+                    <div className="mt-1"><MiniBar value={d.total ? d.mastered / d.total : 0} height={7} color={g === '文' ? 'var(--violet)' : 'var(--coral)'} /></div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

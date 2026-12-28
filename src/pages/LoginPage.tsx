@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Lock, ArrowRight, BookOpen, Brain, PenLine, Flower2, Sparkles } from 'lucide-react';
+import { User, Lock, ArrowRight, BookOpen, Brain, PenLine, Flower2, Sparkles, MapPin } from 'lucide-react';
 import { apiPost, apiGet } from '../api';
 import { useAuth } from '../auth';
 import ReciteArt from '../components/ReciteArt';
+import { REGION_LIST, PROVINCE_LIST, regionInfo, type RegionId } from '../regions';
 
 export default function LoginPage() {
   const nav = useNavigate();
@@ -12,19 +13,31 @@ export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [region, setRegion] = useState<RegionId>('xkb1');
+  const [province, setProvince] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const regInfo = regionInfo(region);
 
   const submit = async () => {
     setErr(''); setBusy(true);
     try {
       const path = tab === 'login' ? '/api/auth/login' : '/api/auth/register';
-      const body = tab === 'login' ? { username, password } : { username, password, displayName: displayName || username };
+      const body = tab === 'login'
+        ? { username, password }
+        : { username, password, displayName: displayName || username, region, province };
       const d = await apiPost(path, body);
       setUser(d.user);
       nav('/', { replace: true });
     } catch (e: any) { setErr(e.message || '登录失败'); }
     setBusy(false);
+  };
+
+  const pickProvince = (pid: string) => {
+    if (!pid) { setProvince(''); return; }
+    setProvince(pid);
+    const p = PROVINCE_LIST.find((x) => x.id === pid);
+    if (p) setRegion(p.region);
   };
 
   const fillDefault = async () => {
@@ -51,16 +64,16 @@ export default function LoginPage() {
             </div>
             <div className="login-tagline">把名句、文言、审美<br />读进心里，写进卷里。</div>
             <div className="login-features">
-              <div><span className="login-dot" /><span><b>图景背记</b>：99 张原创高冲击力画面，记忆钩子（画面·故事·口诀·考点）四维助记 + FSRS 间隔遗忘曲线</span></div>
+              <div><span className="login-dot" /><span><b>考区卷型</b>：注册时选择新课标Ⅰ/Ⅱ卷、北京卷、天津卷、上海卷，按本卷结构组卷与估分</span></div>
+              <div><span className="login-dot" /><span><b>图景背记</b>：217 张背记卡（含课标 72 篇全部古诗文、文学常识、文化常识、字音字形、语用规则、成语、素材）</span></div>
               <div><span className="login-dot" /><span><b>每日精读</b>：古诗、文言、散文、时评、审美随笔，配导读、注释、赏析与检测题</span></div>
-              <div><span className="login-dot" /><span><b>题型攻略</b>：10 大题型出题规律、可照做的答题模板、易错点与随堂例题</span></div>
-              <div><span className="login-dot" /><span><b>作文工坊</b>：历年作文题审题立意 + 原创标杆范文拆解 + AI 作文点评</span></div>
-              <div><span className="login-dot" /><span><b>更懂你的计划</b>：按到期量、正确率、每日时长动态调节，六维学情画像与百日作战三阶段</span></div>
+              <div><span className="login-dot" /><span><b>考点地图</b>：按考纲拆解 42 个考点，<b>人话解读</b> + 考频 + 掌握度 + 直达练习，通关线 80%</span></div>
+              <div><span className="login-dot" /><span><b>题型攻略与作文</b>：17 份攻略模板、6 道历年审题、5 篇标杆范文、微写作与思辨写作专项</span></div>
             </div>
             <div className="login-badges">
-              <span><BookOpen size={12} /> 10 篇精读</span>
-              <span><PenLine size={12} /> 5 篇范文</span>
-              <span><Brain size={12} /> 遗忘曲线</span>
+              <span><BookOpen size={12} /> 72 篇全覆盖</span>
+              <span><PenLine size={12} /> 217 张背记卡</span>
+              <span><Brain size={12} /> 42 个考点</span>
               <span><Flower2 size={12} /> 飞花令</span>
               <span><Sparkles size={12} /> AI 助学</span>
             </div>
@@ -73,10 +86,33 @@ export default function LoginPage() {
           </div>
           <div className="login-form">
             {tab === 'register' && (
-              <div className="login-input-wrap">
-                <User size={16} />
-                <input className="input" placeholder="你的称呼（显示名，选填）" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-              </div>
+              <>
+                <div className="login-input-wrap">
+                  <User size={16} />
+                  <input className="input" placeholder="你的称呼（显示名，选填）" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label><MapPin size={13} style={{ verticalAlign: -2 }} /> 你参加的高考语文卷型（注册后仍可在「设置」中修改）</label>
+                  <div className="login-region-row">
+                    {REGION_LIST.map((r) => (
+                      <button key={r.id} type="button" className={`login-region ${region === r.id ? 'active' : ''}`} onClick={() => { setRegion(r.id); setProvince(''); }}>
+                        <div className="lr-name">{r.label}</div>
+                        <div className="lr-sub">{r.registerSub}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="login-province-row">
+                    <span className="muted small">按所在省份自动匹配卷型：</span>
+                    <select className="input" style={{ maxWidth: 150 }} value={province} onChange={(e) => pickProvince(e.target.value)}>
+                      <option value="">选择省份（选填）</option>
+                      {PROVINCE_LIST.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="hint">
+                    当前选择：<b>{regInfo.label}</b> —— {regInfo.structureShort}。{regInfo.examTip}。各省份卷型参考 2025–2026 年安排，最终以当年省级考试院公布为准。
+                  </div>
+                </div>
+              </>
             )}
             <div className="login-input-wrap">
               <User size={16} />

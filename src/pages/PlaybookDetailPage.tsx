@@ -39,14 +39,24 @@ export default function PlaybookDetailPage() {
             <span className="chip">{p.section}</span>
           </div>
           <div className="pb-hero-title">{p.title}</div>
+          {p.plain && <div className="pb-hero-sub" style={{ color: '#ffe1d6', fontWeight: 600 }}>人话版：{p.plain}</div>}
           <div className="pb-hero-sub">{p.summary}</div>
           <div className="pb-hero-meta">
             {(p.abilities || []).map((a: string) => <span key={a} className="chip">{a}</span>)}
             {(p.page || p.examPattern) && <span className="chip">出题规律 {p.examPattern?.length || 0} 条</span>}
             <span className="chip">答题模板 {p.templates?.length || 0} 个</span>
+            {!data.isCommon && <span className="chip">{data.forRegion ? '本卷专属' : `${data.ownerLabel}专属`}</span>}
           </div>
         </div>
       </div>
+
+      {data.forRegion === false && (
+        <div className="card card-soft mt-3" style={{ borderColor: 'rgba(197,61,47,.35)' }}>
+          <div className="small" style={{ color: 'var(--ink-2)', lineHeight: 1.8 }}>
+            <b>提示：</b>这份攻略是「{data.ownerLabel}」的专属专项，你当前的考区不是{data.ownerLabel}。你仍然可以阅读，但本卷的每日一练与推荐不会组到它；如需专练，可在「设置 → 考区与卷型」中切换（切换会重置未来 7 天计划）。
+          </div>
+        </div>
+      )}
 
       <div className="card mt-4 pb-sec">
         <div className="card-title"><BookOpen size={17} /> 一、出题规律 <span className="small muted" style={{ fontWeight: 400 }}>· 命题人想考什么、怎么设问</span></div>

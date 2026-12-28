@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Flag, Swords, Shield, Trophy, CheckCircle2, Lock, Sparkles, ArrowRight, BookOpen, Feather } from 'lucide-react';
+import { Flag, Swords, Shield, Trophy, CheckCircle2, Lock, Sparkles, ArrowRight, BookOpen, Feather, MapPin } from 'lucide-react';
 import { apiGet } from '../api';
 import { Loading, PageHead, Ring, Bar, Badge } from '../components/ui';
 
@@ -24,6 +24,7 @@ export default function CampaignPage() {
       <div className="campaign-hero">
         <div className="campaign-hero-left">
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span className="badge badge-ink" style={{ background: 'rgba(255,255,255,.14)' }}><MapPin size={12} /> {data.region?.label || '新课标Ⅰ卷'}</span>
             <span className="badge badge-ink" style={{ background: 'rgba(255,255,255,.14)' }}><Flag size={12} /> 第 {day} / 100 天</span>
             <span className="badge badge-ink" style={{ background: 'rgba(255,255,255,.14)' }}>距高考 {daysLeft} 天</span>
             {activeToday ? <span className="badge badge-green"><CheckCircle2 size={12} /> 今日已行动</span> : <span className="badge badge-amber">今日还没开始</span>}

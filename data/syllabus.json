@@ -1,0 +1,65 @@
+{
+  "howTo": [
+    "每个考点按「人话解读 → 对应攻略 → 专项训练 → 背记/精读」四步走，掌握度 ≥ 80% 即视为通关。",
+    "掌握度来自你的真实记录：专项正确率、背记掌握数与精读检测，不做虚的估算。",
+    "标「本卷专属」的考点随考区卷型变化：北京卷的名著阅读/微写作、上海卷的 70 分写作、天津卷的主观语用只在对应卷型下计入。",
+    "先消灭「考频 5 星 + 掌握度最低」的考点，再按本卷结构的分值权重分配时间。"
+  ],
+  "modules": [
+    { "id": "m-xinxi", "name": "现代文阅读·信息类", "en": "INFORMATION", "desc": "多则材料中筛选、比对、推断，考的是“读得准、找得到、推得出”。" },
+    { "id": "m-wenxue", "name": "现代文阅读·文学类", "en": "LITERATURE", "desc": "小说与散文：形象、情节、环境、叙事、语言、主旨，考的是“读出了什么、怎么写的”。" },
+    { "id": "m-gushi", "name": "古诗文阅读", "en": "CLASSICS", "desc": "文言文、古代诗歌与名句默写，是投入产出比最高的“硬分”板块。" },
+    { "id": "m-jichu", "name": "积累与常识", "en": "FOUNDATION", "desc": "默写、文学常识、文化常识、名著阅读与作文素材：靠积累与间隔复习拿稳。" },
+    { "id": "m-yuyong", "name": "语言文字运用", "en": "LANGUAGE USE", "desc": "字音字形、词语、病句、标点、修辞、补写、压缩与得体：在语境里把话说对。" },
+    { "id": "m-xiezuo", "name": "写作", "en": "WRITING", "desc": "审题立意 → 结构布局 → 论据论证 → 语言升格；北京卷另有微写作，上海卷写作 70 分。" }
+  ],
+  "points": [
+    { "id": "info-concept", "key": "info-concept", "module": "m-xinxi", "name": "理解概念与句子含意", "plain": "选项里的词，回到原文找原句，看是不是同一个意思。", "frequency": 5, "difficulty": 2, "sets": ["pb-xinxi"], "playbooks": ["pb-xinxi"], "regions": ["all"] },
+    { "id": "info-sift", "key": "info-sift", "module": "m-xinxi", "name": "筛选整合信息", "plain": "题干问什么就找什么，分点抄关键词，别整段照搬。", "frequency": 5, "difficulty": 2, "sets": ["pb-xinxi"], "playbooks": ["pb-xinxi"], "regions": ["all"] },
+    { "id": "info-argue", "key": "info-argue", "module": "m-xinxi", "name": "分析论证思路与结构", "plain": "用“首先—接着—然后—最后”四步，把作者怎么想的说清楚。", "frequency": 4, "difficulty": 3, "sets": ["pb-xinxi"], "playbooks": ["pb-xinxi"], "regions": ["all"] },
+    { "id": "info-method", "key": "info-method", "module": "m-xinxi", "name": "论证方法与论据作用", "plain": "举例、道理、对比、比喻、引用、因果——先认方法，再说它证明了什么。", "frequency": 4, "difficulty": 2, "sets": ["pb-xinxi"], "playbooks": ["pb-xinxi"], "regions": ["all"] },
+    { "id": "info-infer", "key": "info-infer", "module": "m-xinxi", "name": "推断与多文本比较", "plain": "两则材料放一起：哪里一致、哪里不同、各自侧重什么。", "frequency": 4, "difficulty": 3, "sets": ["pb-xinxi"], "playbooks": ["pb-xinxi"], "regions": ["all"] },
+
+    { "id": "lit-character", "key": "lit-character", "module": "m-wenxue", "name": "人物形象概括", "plain": "性格词 + 文中证据（做了什么、说了什么），一个场景一个侧面。", "frequency": 5, "difficulty": 2, "sets": ["pb-xiaoshuo"], "playbooks": ["pb-xiaoshuo"], "regions": ["all"] },
+    { "id": "lit-plot", "key": "lit-plot", "module": "m-wenxue", "name": "情节与段落作用", "plain": "从内容、结构、手法、主题四个角度想，别只会答“推动情节”。", "frequency": 5, "difficulty": 2, "sets": ["pb-xiaoshuo"], "playbooks": ["pb-xiaoshuo"], "regions": ["all"] },
+    { "id": "lit-env", "key": "lit-env", "module": "m-wenxue", "name": "环境描写作用", "plain": "交代背景、渲染气氛、烘托人物、推动情节、暗示主题——挑用得上的。", "frequency": 4, "difficulty": 2, "sets": ["pb-xiaoshuo"], "playbooks": ["pb-xiaoshuo"], "regions": ["all"] },
+    { "id": "lit-narrate", "key": "lit-narrate", "module": "m-wenxue", "name": "叙述艺术（视角/人称/线索）", "plain": "谁在讲、从什么角度讲、按什么顺序讲，决定了读者知道多少。", "frequency": 4, "difficulty": 3, "sets": ["pb-xiaoshuo"], "playbooks": ["pb-xiaoshuo"], "regions": ["all"] },
+    { "id": "lit-language", "key": "lit-language", "module": "m-wenxue", "name": "语言与手法赏析", "plain": "三步：用了什么手法 → 写出了什么画面 → 表达了什么效果或情感。", "frequency": 5, "difficulty": 2, "sets": ["pb-sanwen"], "playbooks": ["pb-sanwen"], "regions": ["all"] },
+    { "id": "lit-theme", "key": "lit-theme", "module": "m-wenxue", "name": "标题、主旨与探究", "plain": "标题先答表层（文中指什么）再答深层（象征/情感/哲理），主旨一定要回扣文本。", "frequency": 4, "difficulty": 3, "sets": ["pb-sanwen"], "playbooks": ["pb-sanwen"], "regions": ["all"] },
+
+    { "id": "wy-shici", "key": "wy-shici", "module": "m-gushi", "name": "文言实词", "plain": "一个词记 2–3 个义项，每个义项配一个课内例句，翻译就不慌。", "frequency": 5, "difficulty": 2, "reciteKinds": ["shici"], "sets": ["pb-wenyan"], "playbooks": ["pb-wenyan"], "regions": ["all"] },
+    { "id": "wy-xuci", "key": "wy-xuci", "module": "m-gushi", "name": "文言虚词与句式", "plain": "18 个虚词看前后文关系；判断、被动、倒装、省略，翻译时要“调”和“补”。", "frequency": 4, "difficulty": 3, "reciteKinds": ["xuci"], "sets": ["pb-wenyan"], "playbooks": ["pb-wenyan"], "regions": ["all"] },
+    { "id": "wy-duanju", "key": "wy-duanju", "module": "m-gushi", "name": "文言断句", "plain": "抓主谓、抓名词代词、抓句首句末虚词、抓对称句式，断完通读一遍。", "frequency": 5, "difficulty": 2, "sets": ["pb-wenyan"], "playbooks": ["pb-wenyan"], "regions": ["all"] },
+    { "id": "wy-fanyi", "key": "wy-fanyi", "module": "m-gushi", "name": "文言翻译", "plain": "留、删、换、调、补、贯六个字，采分点逐字落实，直译为主。", "frequency": 5, "difficulty": 3, "sets": ["pb-wenyan"], "playbooks": ["pb-wenyan"], "regions": ["all"] },
+    { "id": "wy-gaikuo", "key": "wy-gaikuo", "module": "m-gushi", "name": "文言内容概括与简答", "plain": "选项按时间、人物、原因、结果切分，回原文定位核对，警惕张冠李戴与强加因果。", "frequency": 4, "difficulty": 2, "sets": ["pb-wenyan"], "playbooks": ["pb-wenyan"], "regions": ["all"] },
+    { "id": "sg-yixiang", "key": "sg-yixiang", "module": "m-gushi", "name": "诗歌意象与意境", "plain": "月、雁、柳、酒、笛、霜、落花……先认出意象，再说它营造了怎样的氛围。", "frequency": 4, "difficulty": 2, "sets": ["pb-shige"], "playbooks": ["pb-shige"], "regions": ["all"] },
+    { "id": "sg-lianzi", "key": "sg-lianzi", "module": "m-gushi", "name": "诗歌语言与炼字", "plain": "四步：释义 → 手法 → 画面 → 情感，一个字也要说出它的“戏”。", "frequency": 5, "difficulty": 3, "sets": ["pb-shige"], "playbooks": ["pb-shige"], "regions": ["all"] },
+    { "id": "sg-shoufa", "key": "sg-shoufa", "module": "m-gushi", "name": "诗歌手法与用典", "plain": "借景抒情、托物言志、虚实结合、动静、对比、用典、衬托——先说手法，再落到诗句。", "frequency": 5, "difficulty": 3, "sets": ["pb-shige"], "playbooks": ["pb-shige"], "regions": ["all"] },
+    { "id": "sg-qinggan", "key": "sg-qinggan", "module": "m-gushi", "name": "诗歌情感与比较", "plain": "看标题、作者、注释，抓情感词与意象，分点答“①……之情；②……之慨”。", "frequency": 5, "difficulty": 2, "sets": ["pb-shige"], "playbooks": ["pb-shige"], "regions": ["all"] },
+    { "id": "mj-moxie", "key": "mj-moxie", "module": "m-gushi", "name": "名篇名句默写（课标72篇）", "plain": "先圈篇目、角度、手法三个限定词，再定位；写完逐字查通假字与偏旁。", "frequency": 5, "difficulty": 3, "reciteKinds": ["mingju"], "sets": ["pb-moju"], "playbooks": ["pb-moju"], "regions": ["all"] },
+
+    { "id": "cs-wenxue", "key": "cs-wenxue", "module": "m-jichu", "name": "文学常识", "plain": "作家 = 朝代 + 字号 + 流派/并称 + 代表作；用时间轴和“并称卡片”记。", "frequency": 4, "difficulty": 2, "reciteKinds": ["wenxue"], "sets": ["pb-wenxue"], "playbooks": ["pb-wenxue"], "regions": ["all"] },
+    { "id": "cs-wenhua", "key": "cs-wenhua", "module": "m-jichu", "name": "古代文化常识", "plain": "科举、官职、称谓、礼俗、纪年——按类别成组记，比零散背省力得多。", "frequency": 4, "difficulty": 2, "reciteKinds": ["changshi"], "sets": ["pb-wenxue"], "playbooks": ["pb-wenxue"], "regions": ["all"] },
+    { "id": "cs-mingzhu", "key": "cs-mingzhu", "module": "m-jichu", "name": "名著阅读（《红楼梦》）", "plain": "北京卷专考《红楼梦》10 分：抓主要人物性格、判词、关键情节与主题，要“真读真懂”。", "frequency": 4, "difficulty": 3, "sets": ["pb-bj-mingzhu"], "playbooks": ["pb-bj-mingzhu"], "regions": ["bj"] },
+    { "id": "cs-sucai", "key": "cs-sucai", "module": "m-jichu", "name": "作文素材积累", "plain": "一个人物 + 一句金句 + 两个适用主题，考场上才能“一材多用”。", "frequency": 4, "difficulty": 1, "reciteKinds": ["sucai"], "playbooks": ["pb-shenyi"], "regions": ["all"] },
+
+    { "id": "yy-ziyin", "key": "yy-ziyin", "module": "m-yuyong", "name": "字音字形", "plain": "多音字看词性、看语体；形近字看偏旁、看字义；把错题里的字单独抄成卡片。", "frequency": 4, "difficulty": 2, "reciteKinds": ["ziyin"], "sets": ["pb-yuyong1"], "playbooks": ["pb-yuyong1"], "regions": ["all"] },
+    { "id": "yy-ciyu", "key": "yy-ciyu", "module": "m-yuyong", "name": "词语与成语辨析", "plain": "成语四看：对象、褒贬、语义、逻辑；实词看搭配与语体，不靠语感硬猜。", "frequency": 5, "difficulty": 2, "reciteKinds": ["chengyu"], "sets": ["pb-yuyong1"], "playbooks": ["pb-yuyong1"], "regions": ["all"] },
+    { "id": "yy-bingju", "key": "yy-bingju", "module": "m-yuyong", "name": "病句辨析与修改", "plain": "先压缩出主干，看主谓宾搭不搭；再看修饰语、并列成分、关联词与否定词。", "frequency": 5, "difficulty": 2, "reciteKinds": ["yuyong"], "sets": ["pb-yuyong1", "pb-tj-yuyan"], "playbooks": ["pb-yuyong1", "pb-tj-yuyan"], "regions": ["all"] },
+    { "id": "yy-biaodian", "key": "yy-biaodian", "module": "m-yuyong", "name": "标点符号", "plain": "看语气、看层次、看停顿：问号表疑问也表反问，引号里外点号位置有讲究。", "frequency": 3, "difficulty": 2, "reciteKinds": ["yuyong"], "sets": ["pb-yuyong1"], "playbooks": ["pb-yuyong1"], "regions": ["all"] },
+    { "id": "yy-xiuci", "key": "yy-xiuci", "module": "m-yuyong", "name": "修辞与表达效果", "plain": "比喻、拟人、排比、夸张、对偶、反复、通感、设问反问——答题要“手法 + 内容 + 效果”。", "frequency": 4, "difficulty": 2, "reciteKinds": ["yuyong"], "sets": ["pb-yuyong1"], "playbooks": ["pb-yuyong1"], "regions": ["all"] },
+    { "id": "yy-buxie", "key": "yy-buxie", "module": "m-yuyong", "name": "语句补写", "plain": "看位置、看照应、看关联词；补完代入通读，检查是否连贯。", "frequency": 5, "difficulty": 2, "sets": ["pb-yuyong1", "pb-bj-jichu"], "playbooks": ["pb-yuyong1", "pb-bj-jichu"], "regions": ["all"] },
+    { "id": "yy-yasuo", "key": "yy-yasuo", "module": "m-yuyong", "name": "语段压缩与概括", "plain": "分层取点：谁 + 做了什么 + 结果如何；删修饰、留主干、限字数。", "frequency": 4, "difficulty": 2, "sets": ["pb-yuyong2", "pb-tj-yuyan"], "playbooks": ["pb-yuyong2", "pb-tj-yuyan"], "regions": ["all"] },
+    { "id": "yy-juzi", "key": "yy-juzi", "module": "m-yuyong", "name": "句式变换与连贯", "plain": "长句变短句先提主干；衔接看指代词、关联词与重复词；变换后回读守原意。", "frequency": 4, "difficulty": 2, "sets": ["pb-yuyong2"], "playbooks": ["pb-yuyong2"], "regions": ["all"] },
+    { "id": "yy-deti", "key": "yy-deti", "module": "m-yuyong", "name": "语言得体与谦敬", "plain": "看对象、看场合、看身份：家大舍小令外人，谦辞敬辞别用反。", "frequency": 3, "difficulty": 2, "reciteKinds": ["yuyong"], "sets": ["pb-yuyong1", "pb-bj-jichu"], "playbooks": ["pb-bj-jichu"], "regions": ["all"] },
+    { "id": "yy-tuwen", "key": "yy-tuwen", "module": "m-yuyong", "name": "图文转换", "plain": "先读图表标题与坐标，再读数据变化，最后用一句话说“趋势 + 结论”。", "frequency": 3, "difficulty": 2, "sets": ["pb-tj-yuyan"], "playbooks": ["pb-tj-yuyan"], "regions": ["tj"] },
+
+    { "id": "xz-shenti", "key": "xz-shenti", "module": "m-xiezuo", "name": "审题立意", "plain": "圈关键词 → 理清关系 → 合上任务，用一句话写出“两个核心概念 + 明确态度”。", "frequency": 5, "difficulty": 3, "sets": ["pb-xiezuo", "pb-sh-xiezuo"], "playbooks": ["pb-shenyi", "pb-sh-xiezuo"], "regions": ["all"] },
+    { "id": "xz-jiegou", "key": "xz-jiegou", "module": "m-xiezuo", "name": "结构布局", "plain": "层进式三问：是什么—为什么—怎么办；分论点要“扣题、整齐、有层次”。", "frequency": 5, "difficulty": 3, "playbooks": ["pb-jiegou"], "regions": ["all"] },
+    { "id": "xz-lundian", "key": "xz-lundian", "module": "m-xiezuo", "name": "分论点与论证分析", "plain": "分论点三统一；论据“一例三析”：因果析、假设析、对比析，别只堆例子。", "frequency": 5, "difficulty": 3, "sets": ["pb-xiezuo"], "playbooks": ["pb-jiegou"], "regions": ["all"] },
+    { "id": "xz-sucai", "key": "xz-sucai", "module": "m-xiezuo", "name": "论据与素材运用", "plain": "一材多用：同一个人物换主题、换角度使用；叙例 2–3 行，重点在分析。", "frequency": 4, "difficulty": 2, "reciteKinds": ["sucai"], "regions": ["all"] },
+    { "id": "xz-yuyan", "key": "xz-yuyan", "module": "m-xiezuo", "name": "语言与文采", "plain": "长短句结合、善用比喻与引用、开头结尾各留一句“金句”，文采是练出来的。", "frequency": 4, "difficulty": 2, "reciteKinds": ["sucai"], "regions": ["all"] },
+    { "id": "xz-weixie", "key": "xz-weixie", "module": "m-xiezuo", "name": "微写作（北京卷）", "plain": "北京卷微写作 10 分三选一：宣传语/方案设计/小诗或抒情，150–200 字，审清任务与对象。", "frequency": 3, "difficulty": 2, "sets": ["pb-bj-weixie"], "playbooks": ["pb-bj-weixie"], "regions": ["bj"] },
+    { "id": "xz-sibian", "key": "xz-sibian", "module": "m-xiezuo", "name": "思辨与升维", "plain": "承认对方合理处 → 指出局限 → 提出统一或条件，文章才有“辩”的味道（上海卷 70 分尤其看重）。", "frequency": 5, "difficulty": 3, "playbooks": ["pb-sh-xiezuo"], "regions": ["all"] }
+  ]
+}

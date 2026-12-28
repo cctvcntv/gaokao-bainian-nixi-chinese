@@ -3,7 +3,7 @@ import { Routes, Route, NavLink, useLocation, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth';
 import LoginPage from './pages/LoginPage';
 import {
-  Home, Library, Brain, CalendarCheck, Flag, BookOpen, Compass, Feather, ClipboardCheck, Sparkles, Flower2, BarChart3, Settings, Flame, GraduationCap, User,
+  Home, Library, Brain, CalendarCheck, Flag, BookOpen, Compass, Feather, ClipboardCheck, Sparkles, Flower2, BarChart3, Settings, Flame, GraduationCap, User, Target,
 } from 'lucide-react';
 import { apiGet } from './api';
 import { ToastProvider } from './components/ui';
@@ -27,9 +27,11 @@ import TutorPage from './pages/TutorPage';
 import FeihuaPage from './pages/FeihuaPage';
 import ReportPage from './pages/ReportPage';
 import SettingsPage from './pages/SettingsPage';
+import SyllabusPage from './pages/SyllabusPage';
 
 const NAV_LEARN = [
   { to: '/', label: '今日学习', icon: Home, end: true },
+  { to: '/syllabus', label: '考点地图', icon: Target },
   { to: '/recite', label: '背诵馆', icon: Library },
   { to: '/memory', label: '记忆实验室', icon: Brain },
   { to: '/plan', label: '学习计划', icon: CalendarCheck },
@@ -64,6 +66,7 @@ interface Summary {
 
 function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
+  const { regionLabel } = useAuth();
   const [summary, setSummary] = useState<Summary | null>(null);
 
   const load = useCallback(() => {
@@ -88,7 +91,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           <div className="brand-mark">文</div>
           <div>
             <div className="brand-name">百日逆袭</div>
-            <div className="brand-sub">高考语文 · 图景学习系统</div>
+            <div className="brand-sub">高考语文 · {regionLabel}</div>
           </div>
         </div>
         <nav className="nav">
@@ -131,7 +134,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="mobile-top">
           <div className="mt-brand">
             <div className="brand-mark">文</div>
-            <div className="mt-name">百日逆袭 · 高考语文</div>
+            <div className="mt-name">百日逆袭 · 高考语文（{regionLabel}）</div>
           </div>
           <div className="row" style={{ gap: 6 }}>
             {summary && <span className="badge badge-amber"><Flame size={12} /> {summary.streakDays} 天</span>}
@@ -170,6 +173,7 @@ function Gated() {
     <Layout>
       <Routes>
         <Route path="/" element={<TodayPage />} />
+        <Route path="/syllabus" element={<SyllabusPage />} />
         <Route path="/recite" element={<RecitePage />} />
         <Route path="/recite/:id" element={<ReciteDetailPage />} />
         <Route path="/study" element={<StudyPage />} />

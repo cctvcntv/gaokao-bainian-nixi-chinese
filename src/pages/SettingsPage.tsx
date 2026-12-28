@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Settings as SettingsIcon, KeyRound, ShieldCheck, ShieldAlert, Save, Download, Trash2, LogOut, Lock, Phone, User, CalendarDays, Clock3, Target, BookOpen, RefreshCw, Info } from 'lucide-react';
+import { Settings as SettingsIcon, KeyRound, ShieldCheck, ShieldAlert, Save, Download, Trash2, LogOut, Lock, Phone, User, CalendarDays, Clock3, Target, BookOpen, RefreshCw, Info, MapPin } from 'lucide-react';
 import { apiGet, apiPost, apiPut, refreshShell } from '../api';
 import { useAuth } from '../auth';
 import { PageHead, useToast, Badge, Loading } from '../components/ui';
 import { LICENSE_CONTACT, LICENSE_REQUIRED_TEXT } from '../license';
+import { REGION_LIST, PROVINCE_LIST, regionInfo, type RegionId } from '../regions';
 
 export default function SettingsPage() {
   const nav = useNavigate();
   const toast = useToast();
-  const { user, logout, setUser } = useAuth();
+  const { user, logout, setUser, refresh: refreshAuth } = useAuth();
   const [s, setS] = useState<any>(null);
   const [health, setHealth] = useState<any>(null);
   const [form, setForm] = useState({ user_name: '', exam_date: '', daily_minutes: 40, target_score: 120, new_per_day: 8 });
+  const [region, setRegion] = useState<RegionId>('xkb1');
+  const [province, setProvince] = useState('');
+  const [regionBusy, setRegionBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [code, setCode] = useState('');
   const [activating, setActivating] = useState(false);
@@ -26,6 +30,7 @@ export default function SettingsPage() {
       const d = await apiGet('/api/settings');
       setS(d);
       setForm({ user_name: d.user_name || '', exam_date: d.exam_date || '', daily_minutes: Number(d.daily_minutes) || 40, target_score: Number(d.target_score) || 120, new_per_day: Number(d.new_per_day) || 8 });
+      setRegion((d.region || 'xkb1') as RegionId); setProvince(d.province || '');
     } catch (e: any) { toast(e.message || '加载设置失败'); }
   }, [toast]);
   useEffect(() => { load(); apiGet('/api/health').then(setHealth).catch(() => {}); }, [load]);
@@ -37,6 +42,22 @@ export default function SettingsPage() {
       setS(d); toast('设置已保存，学习计划已按新参数重置', 'success'); refreshShell();
     } catch (e: any) { toast(e.message || '保存失败'); }
     setSaving(false);
+  };
+
+  const pickProvince = (pid: string) => {
+    if (!pid) { setProvince(''); return; }
+    setProvince(pid);
+    const p = PROVINCE_LIST.find((x) => x.id === pid);
+    if (p) setRegion(p.region);
+  };
+  const saveRegion = async () => {
+    setRegionBusy(true);
+    try {
+      const d = await apiPut('/api/settings', { region, province });
+      setS(d); toast(`已切换为「${d.regionLabel}」，每日一练、攻略与估分将按本卷结构计算`, 'success');
+      await refreshAuth(); refreshShell();
+    } catch (e: any) { toast(e.message || '切换失败'); }
+    setRegionBusy(false);
   };
 
   const activate = async () => {
@@ -79,6 +100,37 @@ export default function SettingsPage() {
 
       <div className="two-col">
         <div className="grid" style={{ gap: 16 }}>
+          <div className="st-card">
+            <div className="row between wrap" style={{ gap: 8 }}>
+              <div className="card-title"><MapPin size={17} /> 考区与卷型</div>
+              <Badge tone="coral">{regionInfo(region).label}</Badge>
+            </div>
+            <div className="card-sub">每日一练按本卷结构组卷；题型攻略只推荐本卷适用专项；六维能力的估分权重与「考点地图」也随卷型变化。</div>
+            <div className="login-region-row mt-2">
+              {REGION_LIST.map((r) => (
+                <button key={r.id} type="button" className={`login-region ${region === r.id ? 'active' : ''}`} onClick={() => { setRegion(r.id); const provOf: Record<string, string> = { bj: 'beijing', tj: 'tianjin', sh: 'shanghai' }; setProvince(provOf[r.id] || ''); }}>
+                  <div className="lr-name">{r.label}</div>
+                  <div className="lr-sub">{r.registerSub}</div>
+                </button>
+              ))}
+            </div>
+            <div className="login-province-row">
+              <span className="muted small">按省份自动匹配卷型：</span>
+              <select className="input" style={{ maxWidth: 150 }} value={province} onChange={(e) => pickProvince(e.target.value)}>
+                <option value="">选择省份（选填）</option>
+                {PROVINCE_LIST.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+              <button className="btn btn-primary btn-sm" disabled={regionBusy} onClick={saveRegion}><Save size={14} /> {regionBusy ? '切换中…' : '保存考区'}</button>
+            </div>
+            <div className="sy-region-structure mt-2">
+              <div className="strong" style={{ fontSize: 13 }}>{regionInfo(region).full} · 试卷结构</div>
+              {regionInfo(region).structure.map((row) => (
+                <div key={row.name} className="sy-region-row"><span>{row.name}</span><b>{row.score}</b><em>{row.note}</em></div>
+              ))}
+              <div className="small muted mt-1">{regionInfo(region).examTip} · {regionInfo(region).reciteNote}</div>
+            </div>
+          </div>
+
           <div className="st-card">
             <div className="card-title"><User size={17} /> 个人与学习节奏</div>
             <div className="card-sub">修改后会重新生成未来 7 天计划；每日新背量由系统按到期量与正确率再调节</div>

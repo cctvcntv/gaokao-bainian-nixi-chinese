@@ -6,7 +6,7 @@ import { Loading, Badge, PageHead, useToast } from '../components/ui';
 import ReciteArt from '../components/ReciteArt';
 import AiExplainModal from '../components/AiExplainModal';
 
-const KIND_LABEL: Record<string, string> = { mingju: '名篇名句', shici: '文言实词', xuci: '文言虚词', chengyu: '易错成语', changshi: '文化常识', sucai: '作文素材' };
+const KIND_LABEL: Record<string, string> = { mingju: '大纲古诗文', shici: '文言实词', xuci: '文言虚词', wenxue: '文学常识', changshi: '文化常识', chengyu: '易错成语', ziyin: '字音字形', yuyong: '语用规则', sucai: '作文素材' };
 
 export default function ReciteDetailPage() {
   const nav = useNavigate();

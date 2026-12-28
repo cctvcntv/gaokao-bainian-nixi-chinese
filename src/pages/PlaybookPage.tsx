@@ -8,17 +8,21 @@ export default function PlaybookPage() {
   const nav = useNavigate();
   const [data, setData] = useState<any>(null);
   const [err, setErr] = useState('');
+  const [showOther, setShowOther] = useState(false);
   useEffect(() => { apiGet('/api/playbooks').then(setData).catch((e) => setErr(e.message)); }, []);
 
   if (err) return <div className="card">加载失败：{err}</div>;
   if (!data) return <div className="card"><Loading text="正在整理题型攻略…" /></div>;
-  const list = data.playbooks || [];
+  const all = data.playbooks || [];
+  const list = showOther ? all : all.filter((p: any) => p.forRegion);
+  const otherCount = all.filter((p: any) => !p.forRegion).length;
+  const regionLabel = data.region?.label || '本卷';
 
   return (
     <div>
       <PageHead
         title="题型攻略"
-        sub="按新高考语文试卷结构整理的 10 大题型：出题规律、可直接套用的答题模板、易错点、记忆口诀与随堂小例题。先看模板，再去「每日一练」练专项。"
+        sub={`按${regionLabel}结构整理的题型攻略：出题规律、可直接套用的答题模板、易错点、记忆口诀与随堂小例题。已按你的考区筛选，本卷专属专项会自动标出。`}
         actions={<button className="btn btn-primary btn-sm" onClick={() => nav('/practice')}>去专项训练 <ArrowRight size={14} /></button>}
       />
 
@@ -37,6 +41,7 @@ export default function PlaybookPage() {
               <span className="pb-order">{p.order}</span>
               <span className="pb-section">{p.section}</span>
               <Badge tone="amber">{p.badge}</Badge>
+              {p.isCommon ? null : <Badge tone={p.forRegion ? 'coral' : 'violet'}>{p.forRegion ? '本卷专属' : `${p.ownerLabel}专属`}</Badge>}
               {p.viewed ? <span style={{ marginLeft: 'auto' }}><Badge tone="green"><CheckCircle2 size={11} /> 已读</Badge></span> : <Badge>未读</Badge>}
             </div>
             <div className="pb-title">{p.title}</div>
@@ -50,6 +55,12 @@ export default function PlaybookPage() {
           </button>
         ))}
       </div>
+
+      {otherCount > 0 && (
+        <div className="row mt-3" style={{ justifyContent: 'center' }}>
+          <button className="btn btn-ghost btn-sm" onClick={() => setShowOther((v) => !v)}>{showOther ? '只看本卷适用' : `查看其他卷型专属攻略（${otherCount} 个）`}</button>
+        </div>
+      )}
 
       <div className="card mt-4" style={{ textAlign: 'center', padding: '18px 20px' }}>
         <Compass size={18} style={{ color: 'var(--coral)', verticalAlign: -3 }} />

@@ -76,7 +76,14 @@ export async function testConnection() {
 }
 
 /* ============================== 提示词 ============================== */
-export function systemAssistant() {
+export function systemAssistant(region = '新课标Ⅰ卷') {
+  const regionNote = {
+    bj: '北京卷（自主命题）：多文本 18 + 文言 18 + 古诗 12 + 默写 8 + 名著阅读《红楼梦》10 + 散文 18 + 语言基础 6 + 微写作 10 + 大作文 50）。请特别关注名著阅读、微写作与记叙文写作。',
+    sh: '上海卷（自主命题）：积累运用 10 + 阅读 70（现代文 32、古诗 8、文言文 30）+ 写作 70）。写作占比最高，请特别关注思辨与概念辨析。',
+    tj: '天津卷（自主命题）：第Ⅰ卷选择 33（语用 9 + 论述类 9 + 文言 15）+ 第Ⅱ卷 117（文言翻译简答 11 + 古诗 9 + 默写 6 + 文学类 21 + 主观语用 10 + 写作 60）。',
+    xkb2: '新课标Ⅱ卷（全国二卷）：现代文 35 + 古诗文 35 + 语用 20 + 写作 60。',
+    xkb1: '新课标Ⅰ卷（全国一卷）：现代文 35 + 古诗文 35 + 语用 20 + 写作 60。',
+  }[region] || '新课标Ⅰ卷（全国一卷）：现代文 35 + 古诗文 35 + 语用 20 + 写作 60。';
   return {
     role: 'system',
     content: `你是「百日逆袭·高考语文」的 AI 助教，兼具高考语文命题专家、特级教师与学习心理学者的视角，精通新高考语文的现代文阅读、文言文、古代诗歌鉴赏、名篇名句默写、语言文字运用与写作。学生多为中国高三学生。回答要求：
@@ -84,6 +91,7 @@ export function systemAssistant() {
 2. 学生只问答案时，先用 1–2 个问题引导思考，再给完整解释；引用古诗文务必准确，不确定的出处不要编造年份或题号。
 3. 讲题时先回到文本找依据，再指出错项错在哪里；讲写作时先审题立意，再谈结构素材；讲背诵时给出画面钩子、口诀与易错字。
 4. 语气温和而有力量，结尾给一句具体、真诚的下一步建议（不超过 25 字）。
+5. 当前学生的考区与卷型：${regionNote} 回答时请贴合该卷型的题型、分值、答题规范；若涉及课标 72 篇背诵，请以统编教材原文为准。
 当前日期：${new Date().toLocaleDateString('zh-CN')}。`,
   };
 }
@@ -135,7 +143,7 @@ export function promptReportAdvice(stats, prefs) {
     { role: 'system', content: '你是懂新高考语文命题、记忆心理学与学习科学的备考教练。建议必须具体、可执行、不空洞，用 Markdown，总长 380–520 字。' },
     {
       role: 'user',
-      content: `学生数据（来自本系统真实记录）：\n- 距高考 ${stats.daysLeft} 天；目标 ${prefs.target_score || stats.targetScore} 分；系统预估 ${stats.estimated || '暂无'}/150（${stats.scoreLabel}）。\n- 已掌握 ${stats.recite.mastered} 条，追踪 ${stats.recite.tracked} 条，平均保持率 ${Math.round(stats.recite.avgRetention * 100)}%，当前到期 ${stats.recite.dueNow} 条。\n- 连续学习 ${stats.streakDays} 天；精读 ${stats.totals.readingAttempts} 篇；练习 ${stats.totals.practiceAttempts} 次；范文拆解 ${stats.totals.essayAttempts} 次。\n- 最薄弱模块：${weakKinds || '暂无'}；薄弱条目：${weakItems}。\n- 六维能力：${stats.skills.map((s) => `${s.name}${s.value}`).join(' / ')}。\n- 各专项正确率：文言 ${Math.round((stats.practice.byCategory.wenyan.acc ?? 0) * 100)}% / 古诗 ${Math.round((stats.practice.byCategory.shige.acc ?? 0) * 100)}% / 语用 ${Math.round((stats.practice.byCategory.yuyong.acc ?? 0) * 100)}%。\n\n请输出：\n1. **一句话诊断**：当前最该补的短板是什么，为什么。\n2. **未来 7 天每天 30–45 分钟的安排**：按天给 3 个具体动作（复习多少条、背多少新内容、精读/练题/写作怎么配），并说明如何根据到期量调整。\n3. **本周三个避坑提醒**：结合数据，不要泛泛而谈。\n4. **给学习者的一句鼓励**：具体、真诚，不喊口号。`,
+      content: `学生数据（来自本系统真实记录）：\n- 考区/卷型：${stats.region?.label || prefs.region || '新课标Ⅰ卷'}（${stats.region?.structureText || ''}）；系统按该卷结构加权估算。\n- 距高考 ${stats.daysLeft} 天；目标 ${prefs.target_score || stats.targetScore} 分；系统预估 ${stats.estimated || '暂无'}/150（${stats.scoreLabel}）。\n- 已掌握 ${stats.recite.mastered} 条，追踪 ${stats.recite.tracked} 条，平均保持率 ${Math.round(stats.recite.avgRetention * 100)}%，当前到期 ${stats.recite.dueNow} 条。\n- 课标 72 篇：题库覆盖 ${stats.poems?.covered ?? '—'}/72 篇，已掌握 ${stats.poems?.mastered ?? 0}/72 篇。\n- 连续学习 ${stats.streakDays} 天；精读 ${stats.totals.readingAttempts} 篇；练习 ${stats.totals.practiceAttempts} 次；范文拆解 ${stats.totals.essayAttempts} 次。\n- 最薄弱模块：${weakKinds || '暂无'}；薄弱条目：${weakItems}。\n- 六维能力（权重随卷型）：${stats.skills.map((s) => `${s.name}${s.value}（权重${s.weight ?? '—'}%）`).join(' / ')}。\n- 各专项正确率：文言 ${Math.round((stats.practice.byCategory.wenyan.acc ?? 0) * 100)}% / 古诗 ${Math.round((stats.practice.byCategory.shige.acc ?? 0) * 100)}% / 语用 ${Math.round((stats.practice.byCategory.yuyong.acc ?? 0) * 100)}%。\n\n请输出（建议必须贴合该卷型的试卷结构与分值，如北京卷名著阅读/微写作、上海卷写作 70 分、天津卷主观语用等）：\n1. **一句话诊断**：当前最该补的短板是什么，为什么。\n2. **未来 7 天每天 30–45 分钟的安排**：按天给 3 个具体动作（复习多少条、背多少新内容、精读/练题/写作怎么配），并说明如何根据到期量调整。\n3. **本周三个避坑提醒**：结合数据，不要泛泛而谈。\n4. **给学习者的一句鼓励**：具体、真诚，不喊口号。`,
     },
   ];
 }

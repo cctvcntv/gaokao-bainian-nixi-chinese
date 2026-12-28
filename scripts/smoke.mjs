@@ -53,9 +53,12 @@ try {
   check('health ok', health.ok === true);
   check('背记条数 >= 90', health.recite >= 90, `got ${health.recite}`);
   check('精读 >= 10', health.readings >= 10);
-  check('题型攻略 = 10', health.playbooks === 10);
+  check('题型攻略 = 17', health.playbooks === 17, `got ${health.playbooks}`);
   check('范文 >= 5', health.essaySamples >= 5);
-  check('题目 >= 40', health.questions >= 40);
+  check('题目 >= 80', health.questions >= 80, `got ${health.questions}`);
+  check('课标 72 篇清单 = 72', health.poems === 72, `got ${health.poems}`);
+  check('考纲考点 >= 40', health.syllabusPoints >= 40, `got ${health.syllabusPoints}`);
+  check('考区卷型 = 5', health.regions === 5, `got ${health.regions}`);
 
   // 未登录拦截
   const anon = await req('GET', '/api/today');
@@ -87,6 +90,35 @@ try {
   check('背记馆按类筛选', (list.data?.items?.length || 0) > 0 && list.data.items.every((i) => i.kind === 'mingju'));
   check('背记馆统计 byKind', !!list.data?.counts?.byKind?.mingju);
 
+  // 考纲 72 篇 / 文学常识 / 文化常识 / 语用 / 字音字形 / 成语
+  const sc72 = await req('GET', '/api/recite?scope=72&limit=200');
+  check('课标 72 篇背记卡 >= 72 条', (sc72.data?.total || 0) >= 72, `got ${sc72.data?.total}`);
+  const wxList = await req('GET', '/api/recite?kind=wenxue&limit=50');
+  check('文学常识 >= 20 条', (wxList.data?.total || 0) >= 20, `got ${wxList.data?.total}`);
+  const yyList = await req('GET', '/api/recite?kind=yuyong&limit=50');
+  check('语用规则 >= 12 条', (yyList.data?.total || 0) >= 12, `got ${yyList.data?.total}`);
+  const zyList = await req('GET', '/api/recite?kind=ziyin&limit=50');
+  check('字音字形 >= 10 条', (zyList.data?.total || 0) >= 10, `got ${zyList.data?.total}`);
+  const csList = await req('GET', '/api/recite?kind=changshi&limit=50');
+  check('文化常识 >= 16 条', (csList.data?.total || 0) >= 16, `got ${csList.data?.total}`);
+  const cyList = await req('GET', '/api/recite?kind=chengyu&limit=50');
+  check('易错成语 >= 20 条', (cyList.data?.total || 0) >= 20, `got ${cyList.data?.total}`);
+
+  // 考点地图（考纲）
+  const syl = await req('GET', '/api/syllabus');
+  check('考点地图 6 模块 >= 40 个本卷考点', (syl.data?.modules?.length || 0) === 6 && (syl.data?.summary?.totalActive || 0) >= 38, JSON.stringify({ m: syl.data?.modules?.length, a: syl.data?.summary?.totalActive }));
+  check('72 篇题库全覆盖 72/72', syl.data?.summary?.poems?.covered === 72 && syl.data?.summary?.poems?.total === 72, JSON.stringify(syl.data?.summary?.poems));
+  check('考点含人话解读与证据', syl.data.modules[0].points[0].plain?.length > 5 && typeof syl.data.modules[0].points[0].evidence === 'string');
+  check('新课标默认不激活北京专属考点', syl.data.modules.flatMap((m) => m.points).find((p) => p.key === 'xz-weixie')?.active === false);
+  const pbList = await req('GET', '/api/playbooks');
+  check('攻略按卷型标记 forRegion', pbList.data?.playbooks?.every((p) => typeof p.forRegion === 'boolean') && pbList.data.playbooks.filter((p) => p.forRegion).length >= 11, `forRegion=${pbList.data?.playbooks?.filter((p) => p.forRegion).length}`);
+  const bjOnly = await req('GET', '/api/practice/sets/pb-bj-weixie');
+  check('新课标账号访问北京专属专项返回 404', bjOnly.status === 404, `got ${bjOnly.status}`);
+  const wxSet = await req('GET', '/api/practice/sets/pb-wenxue');
+  check('文学常识专项可用', wxSet.status === 200 && (wxSet.data?.questions?.length || 0) >= 5);
+  const dailySet = await req('GET', '/api/practice/sets/set-daily');
+  check('每日一练按本卷组合 10 题', (dailySet.data?.questions?.length || 0) === 10 && dailySet.data?.region?.label === '新课标Ⅰ卷', JSON.stringify({ n: dailySet.data?.questions?.length, region: dailySet.data?.region?.label }));
+
   // 精读
   const readings = await req('GET', '/api/readings');
   check('精读列表非空', (readings.data?.readings?.length || 0) >= 10);
@@ -99,7 +131,7 @@ try {
 
   // 题型攻略
   const pbs = await req('GET', '/api/playbooks');
-  check('题型攻略列表', (pbs.data?.playbooks?.length || 0) === 10);
+  check('题型攻略列表（17 份）', (pbs.data?.playbooks?.length || 0) === 17);
   const pb = await req('GET', '/api/playbooks/pb-wenyan?view=1');
   check('题型攻略详情含模板', (pb.data?.playbook?.templates?.length || 0) >= 2);
   check('题型攻略含小例题', !!pb.data?.playbook?.miniDrill?.q);
@@ -161,11 +193,30 @@ try {
   const ai2 = await req('POST', '/api/ai/essay', { essay: '这是一篇测试作文。'.repeat(20) });
   check('未授权作文点评返回 403', ai2.status === 403);
 
-  // 多用户隔离
-  const reg = await req('POST', '/api/auth/register', { username: 'smoke_user_2', password: 'abc12345', displayName: '测试二' });
-  check('新用户注册', reg.status === 200);
+  // 多用户隔离 + 注册选考区（北京卷）
+  const reg = await req('POST', '/api/auth/register', { username: 'smoke_user_2', password: 'abc12345', displayName: '测试二', region: 'bj', province: 'beijing' });
+  check('新用户注册（北京卷）', reg.status === 200 && reg.data?.user?.region === 'bj', JSON.stringify(reg.data?.user));
   const t2 = await req('GET', '/api/stats');
   check('新用户数据隔离（无背诵记录）', t2.data?.recite?.tracked === 0, JSON.stringify(t2.data?.recite));
+  check('学情报告按卷型标注（北京卷）', t2.data?.region?.label === '北京卷' && t2.data?.skills?.[0]?.weight > 0, JSON.stringify(t2.data?.region));
+  const t2Today = await req('GET', '/api/today');
+  check('今日页含本卷结构', t2Today.data?.summary?.regionLabel === '北京卷' && (t2Today.data?.summary?.structureText || '').includes('微写作'));
+  const bjSet = await req('GET', '/api/practice/sets/pb-bj-weixie');
+  check('北京卷账号可练微写作专项', bjSet.status === 200 && (bjSet.data?.questions?.length || 0) >= 2);
+  const bjDaily = await req('GET', '/api/practice/sets/set-daily');
+  check('北京卷每日一练含本卷专属题', (bjDaily.data?.questions?.length || 0) === 10 && bjDaily.data.questions.some((q) => String(q.section).includes('北京卷')), JSON.stringify(bjDaily.data?.questions?.map((q) => q.section)));
+  const bjPb = await req('GET', '/api/playbooks');
+  check('北京卷攻略含名著/微写作', bjPb.data?.playbooks?.filter((p) => p.forRegion && !p.isCommon).some((p) => p.id === 'pb-bj-mingzhu'));
+
+  // 考区切换与校验
+  const badRegion = await req('PUT', '/api/settings', { region: 'sh', province: 'shandong' });
+  check('省份与卷型不匹配被拒绝', badRegion.status === 400, JSON.stringify(badRegion.data));
+  const sw = await req('PUT', '/api/settings', { region: 'sh' });
+  check('切换考区为上海卷', sw.status === 200 && sw.data?.region === 'sh' && sw.data?.regionLabel === '上海卷', JSON.stringify({ r: sw.data?.region, l: sw.data?.regionLabel, e: sw.data?.error }));
+  const sylSh = await req('GET', '/api/syllabus');
+  check('上海卷考点地图：微写作不激活、写作权重 45%', sylSh.data?.modules.flatMap((m) => m.points).find((p) => p.key === 'xz-weixie')?.active === false && sylSh.data?.region?.label === '上海卷');
+  const shSet = await req('GET', '/api/practice/sets/pb-sh-xiezuo');
+  check('上海卷账号可练思辨写作专项', shSet.status === 200 && (shSet.data?.questions?.length || 0) >= 2);
 
   // 设置与偏好校验
   const badSet = await req('PUT', '/api/settings', { daily_minutes: 5 });

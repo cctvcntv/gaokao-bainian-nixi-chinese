@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { normalizeRegion, provinceById, defaultRegionOfProvince, REGIONS } from './regions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, '..');
@@ -33,14 +34,24 @@ function readJsonGroup(prefix, suffix = '.json') {
 /* ============================== 内容资产 ============================== */
 export const RECITE = readJsonGroup('recite-', '.json');
 export const READINGS = [...readJson('readings-a.json', []), ...readJson('readings-b.json', [])];
-export const PLAYBOOKS = readJson('playbooks.json', []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+export const PLAYBOOKS = [
+  ...readJson('playbooks.json', []),
+  ...readJson('playbooks-extra.json', []),
+  ...readJson('playbooks-region.json', []),
+].slice().sort((a, b) => (a.order || 0) - (b.order || 0));
 export const ESSAYS = readJson('essays.json', { prompts: [], samples: [] });
 export const ESSAY_PROMPTS = ESSAYS.prompts || [];
 export const ESSAY_SAMPLES = ESSAYS.samples || [];
 export const FEIHUA = readJson('feihua.json', []);
 export const PRACTICE = readJson('practice.json', { sets: [], questions: [] });
-export const PRACTICE_SETS = PRACTICE.sets || [];
-export const QUESTIONS = PRACTICE.questions || [];
+const PRACTICE_EXTRA = readJson('practice-extra.json', { sets: [], questions: [] });
+const PRACTICE_REGION = readJson('practice-region.json', { sets: [], questions: [] });
+const PRACTICE_SET_MAP = new Map();
+for (const s of [...(PRACTICE.sets || []), ...(PRACTICE_EXTRA.sets || []), ...(PRACTICE_REGION.sets || [])]) PRACTICE_SET_MAP.set(s.id, s);
+export const PRACTICE_SETS = [...PRACTICE_SET_MAP.values()];
+export const QUESTIONS = [...(PRACTICE.questions || []), ...(PRACTICE_EXTRA.questions || []), ...(PRACTICE_REGION.questions || [])];
+export const SYLLABUS = readJson('syllabus.json', { modules: [], points: [] });
+export const POEMS = readJson('syllabus-poems.json', []);
 
 export const RECITE_MAP = new Map(RECITE.map((it) => [it.id, it]));
 export const READING_MAP = new Map(READINGS.map((r) => [r.id, r]));
@@ -51,11 +62,14 @@ export const SET_MAP = new Map(PRACTICE_SETS.map((s) => [s.id, s]));
 export const QUESTION_MAP = new Map(QUESTIONS.map((q) => [q.id, q]));
 
 export const RECITE_KINDS = [
-  { id: 'mingju', name: '名篇名句', desc: '默写高频，一字不差', icon: 'ScrollText' },
+  { id: 'mingju', name: '大纲古诗文', desc: '课标 72 篇 + 统编衔接，默写一字不差', icon: 'ScrollText' },
   { id: 'shici', name: '文言实词', desc: '一词多义，课内例句', icon: 'BookA' },
   { id: 'xuci', name: '文言虚词', desc: '十八虚词，用法辨析', icon: 'GitBranch' },
-  { id: 'chengyu', name: '易错成语', desc: '对象褒贬，望文生义', icon: 'Sparkles' },
+  { id: 'wenxue', name: '文学常识', desc: '作家流派，并称文集', icon: 'Library' },
   { id: 'changshi', name: '文化常识', desc: '制度礼俗，称谓纪年', icon: 'Landmark' },
+  { id: 'chengyu', name: '易错成语', desc: '对象褒贬，望文生义', icon: 'Sparkles' },
+  { id: 'ziyin', name: '字音字形', desc: '多音多义，形近易错', icon: 'SpellCheck' },
+  { id: 'yuyong', name: '语用规则', desc: '病句标点，修辞得体', icon: 'PenTool' },
   { id: 'sucai', name: '作文素材', desc: '人物金句，一材多用', icon: 'Feather' },
 ];
 
@@ -66,8 +80,25 @@ export const USER_DEFAULTS = {
   daily_minutes: '40',
   target_score: '120',
   new_per_day: '8',
+  region: 'xkb1',
+  province: '',
 };
-export const DEFAULT_USER = { username: 'student', password: '123456', displayName: '同学' };
+export const DEFAULT_USER = { username: 'student', password: '123456', displayName: '同学', region: 'xkb1' };
+
+/** 校验注册/设置时提交的卷型与省份；省份会带出默认卷型（允许用户另行指定） */
+export function resolveRegionInput(region, province) {
+  let prov = String(province || '').trim();
+  if (prov && !provinceById(prov)) throw new Error('省份参数无效');
+  let reg = String(region || '').trim();
+  if (!reg && prov) reg = defaultRegionOfProvince(prov);
+  if (!reg) reg = 'xkb1';
+  if (!REGIONS.includes(reg)) throw new Error('请选择你参加的高考语文卷型');
+  if (prov && defaultRegionOfProvince(prov) && defaultRegionOfProvince(prov) !== reg) {
+    throw new Error('所选省份与卷型不匹配：请按所在省份对应的卷型选择（以当年考试院公布为准）');
+  }
+  if (!prov && ['bj', 'tj', 'sh'].includes(reg)) prov = { bj: 'beijing', tj: 'tianjin', sh: 'shanghai' }[reg];
+  return { region: normalizeRegion(reg), province: prov };
+}
 
 export function getUserPrefs(userId) {
   const out = { ...USER_DEFAULTS };
@@ -83,17 +114,21 @@ export function setUserPref(userId, key, value) {
 /* ============================== 密码与令牌 ============================== */
 function hashPassword(password, salt) { return crypto.scryptSync(String(password), salt, 32).toString('hex'); }
 
-export function createUser({ username, password, displayName = '' }) {
+export function createUser({ username, password, displayName = '', region = '', province = '' }) {
   const uname = String(username || '').trim().toLowerCase();
   if (!/^[a-zA-Z0-9_\u4e00-\u9fa5]{2,20}$/.test(uname)) throw new Error('用户名需为 2–20 位字母、数字、下划线或中文');
   if (String(password || '').length < 6) throw new Error('密码至少 6 位');
   if (db.prepare('SELECT id FROM users WHERE username=?').get(uname)) throw new Error('用户名已存在，换一个试试');
+  const regInput = resolveRegionInput(region, province);
   const salt = crypto.randomBytes(12).toString('hex');
   const now = new Date().toISOString();
-  const info = db.prepare('INSERT INTO users(username,display_name,password_hash,created_at) VALUES(?,?,?,?)')
-    .run(uname, String(displayName || uname).slice(0, 20), `${salt}:${hashPassword(password, salt)}`, now);
+  const info = db.prepare('INSERT INTO users(username,display_name,password_hash,region,created_at) VALUES(?,?,?,?,?)')
+    .run(uname, String(displayName || uname).slice(0, 20), `${salt}:${hashPassword(password, salt)}`, regInput.region, now);
   const id = Number(info.lastInsertRowid);
-  for (const [k, v] of Object.entries({ ...USER_DEFAULTS, user_name: String(displayName || username).slice(0, 20) })) setUserPref(id, k, v);
+  for (const [k, v] of Object.entries({
+    ...USER_DEFAULTS, user_name: String(displayName || username).slice(0, 20),
+    region: regInput.region, province: regInput.province,
+  })) setUserPref(id, k, v);
   return getUserById(id);
 }
 
@@ -111,13 +146,16 @@ export function verifyUser(username, password) {
 }
 
 export function getUserById(id) {
-  const row = db.prepare('SELECT id, username, display_name, created_at, last_login_at FROM users WHERE id=?').get(Number(id));
+  const row = db.prepare('SELECT id, username, display_name, region, created_at, last_login_at FROM users WHERE id=?').get(Number(id));
   if (!row) return null;
-  return { id: row.id, username: row.username, displayName: row.display_name || row.username, createdAt: row.created_at, lastLoginAt: row.last_login_at, prefs: getUserPrefs(row.id) };
+  const prefs = getUserPrefs(row.id);
+  if (!prefs.region) prefs.region = 'xkb1';
+  const region = normalizeRegion(prefs.region || row.region || 'xkb1');
+  return { id: row.id, username: row.username, displayName: row.display_name || row.username, region, province: prefs.province || '', createdAt: row.created_at, lastLoginAt: row.last_login_at, prefs };
 }
 export function publicUser(user) {
   if (!user) return null;
-  return { id: user.id, username: user.username, displayName: user.displayName, prefs: user.prefs };
+  return { id: user.id, username: user.username, displayName: user.displayName, region: user.region || 'xkb1', province: user.province || '', prefs: user.prefs };
 }
 export function createToken(userId) {
   const token = crypto.randomBytes(32).toString('hex');
@@ -147,7 +185,7 @@ export function changePassword(userId, oldPassword, newPassword) {
 
 /* ============================== 建表 ============================== */
 const DDL = [
-  `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, display_name TEXT DEFAULT '', password_hash TEXT NOT NULL, created_at TEXT, last_login_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, display_name TEXT DEFAULT '', password_hash TEXT NOT NULL, region TEXT DEFAULT 'xkb1', created_at TEXT, last_login_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS user_prefs (user_id INTEGER NOT NULL, key TEXT NOT NULL, value TEXT, PRIMARY KEY(user_id, key))`,
   `CREATE TABLE IF NOT EXISTS auth_tokens (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT, expires_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS daily (user_id INTEGER NOT NULL, date TEXT NOT NULL, xp INTEGER DEFAULT 0, rec_new INTEGER DEFAULT 0, rec_review INTEGER DEFAULT 0, readings INTEGER DEFAULT 0, practice INTEGER DEFAULT 0, essays INTEGER DEFAULT 0, minutes INTEGER DEFAULT 0, correct INTEGER DEFAULT 0, total INTEGER DEFAULT 0, PRIMARY KEY(user_id, date))`,
@@ -162,6 +200,11 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
 ];
 for (const sql of DDL) db.exec(sql);
+// 旧库迁移：补充 users.region 列
+try {
+  const cols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!cols.includes('region')) db.exec("ALTER TABLE users ADD COLUMN region TEXT DEFAULT 'xkb1'");
+} catch { /* ignore */ }
 db.exec('CREATE INDEX IF NOT EXISTS idx_activity_user_date ON activity(user_id, date)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_itemmem_user_due ON item_memory(user_id, due_at)');
 
@@ -177,6 +220,11 @@ export function initDefaultUser() {
   const exists = db.prepare('SELECT id FROM users WHERE username=?').get(DEFAULT_USER.username);
   if (!exists) {
     try { createUser(DEFAULT_USER); } catch { /* ignore */ }
+  } else {
+    // 兼容旧库：默认账号缺少卷型偏好时补为新课标Ⅰ卷
+    const uid = exists.id;
+    const reg = getUserPrefs(uid).region;
+    if (!reg) { setUserPref(uid, 'region', 'xkb1'); setUserPref(uid, 'province', ''); }
   }
 }
 

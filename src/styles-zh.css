@@ -429,6 +429,70 @@ body {
 .st-danger .st-row-title { color: var(--coral-dark); }
 
 /* ==========================================================================
+   考区卷型选择（注册 / 设置）
+   ========================================================================== */
+.login-region-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.login-province-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 9px; }
+.login-region { text-align: left; border: 1.5px solid var(--line-strong); border-radius: 13px; padding: 10px 12px; background: #fff; cursor: pointer; font-family: inherit; transition: all .15s; }
+.login-region:hover { border-color: rgba(197, 61, 47, .5); }
+.login-region.active { border-color: var(--coral); background: var(--coral-soft); box-shadow: 0 8px 18px -14px rgba(197, 61, 47, .7); }
+.login-region .lr-name { font-weight: 700; font-size: 14px; color: var(--ink); }
+.login-region .lr-sub { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+.hero-struct { margin-top: 10px; font-size: 12.2px; color: rgba(248, 244, 236, .68); line-height: 1.7; }
+
+/* ==========================================================================
+   考点地图（考纲）与 72 篇覆盖
+   ========================================================================== */
+.sy-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 16px; align-items: start; }
+.sy-poem-groups { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.sy-poem-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.sy-poem-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.8px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); }
+.sy-poem-chip.doing { border-color: rgba(200, 144, 43, .5); background: var(--amber-soft); }
+.sy-poem-chip.on { border-color: rgba(47, 138, 95, .5); background: var(--green-soft); color: #125c45; }
+.sy-next { margin-top: 6px; }
+.sy-next-item { display: flex; gap: 9px; align-items: flex-start; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+.sy-next-item:last-child { border-bottom: none; }
+.sy-next-no { width: 22px; height: 22px; border-radius: 7px; background: var(--coral); color: #fff; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; margin-top: 2px; }
+.sy-next-item b { display: block; font-size: 13.5px; }
+.sy-next-item .grow span { display: block; font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 2px; }
+.sy-next-score { font-family: var(--serif); font-weight: 700; color: var(--coral-dark); flex: none; }
+.sy-howto { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.sy-howto > div { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.7; color: rgba(248, 244, 236, .78); }
+.sy-howto span { width: 20px; height: 20px; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #f0c674; display: inline-grid; place-items: center; font-size: 11px; flex: none; margin-top: 2px; }
+.sy-module-head { margin-bottom: 6px; }
+.sy-en { font-family: var(--font); font-size: 10.5px; color: var(--muted); letter-spacing: 1.5px; margin-left: 6px; font-weight: 500; }
+.sy-module-score { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.sy-module-score b { font-family: var(--serif); font-size: 17px; color: var(--coral-dark); }
+.sy-points { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.sy-point { border: 1px solid var(--line); border-radius: 15px; padding: 12px 13px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.sy-point.passed { border-color: rgba(47, 138, 95, .45); background: #f8fcfa; }
+.sy-point.learning { border-color: rgba(197, 61, 47, .35); }
+.sy-point.off { opacity: .58; background: var(--surface-2); }
+.sy-point-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sy-point-name { font-family: var(--serif); font-size: 14.5px; }
+.sy-freq { display: inline-flex; gap: 1px; align-items: center; }
+.sy-point-plain { font-size: 12.4px; color: var(--ink-2); line-height: 1.65; }
+.sy-point-bar { display: flex; align-items: center; gap: 8px; }
+.sy-point-bar .bar { flex: 1; }
+.sy-point-bar > span { font-size: 11.5px; font-weight: 700; width: 36px; text-align: right; color: var(--ink-2); }
+.sy-point-evidence { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.sy-point-links { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
+.sy-link { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 3px 8px; font-size: 11.5px; color: var(--ink-2); cursor: pointer; font-family: inherit; }
+.sy-link:hover { border-color: var(--coral); color: var(--coral-dark); background: var(--coral-soft); }
+.rp-skill-weight { font-style: normal; font-size: 10.8px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+.sy-region-structure { border-top: 1px dashed var(--line); padding-top: 8px; }
+.sy-region-row { display: flex; gap: 8px; align-items: baseline; font-size: 12.4px; padding: 4px 0; border-bottom: 1px dotted var(--line); }
+.sy-region-row span { width: 130px; flex: none; color: var(--ink-2); }
+.sy-region-row b { width: 52px; flex: none; font-family: var(--serif); color: var(--coral-dark); }
+.sy-region-row em { font-style: normal; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+@media (max-width: 860px) {
+  .sy-grid, .sy-points { grid-template-columns: 1fr; }
+  .sy-region-row { flex-wrap: wrap; }
+  .sy-region-row span { width: auto; }
+  .login-region-row { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
    响应式
    ========================================================================== */
 @media (max-width: 1080px) {
