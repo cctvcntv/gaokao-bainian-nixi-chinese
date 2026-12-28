@@ -226,7 +226,7 @@ Copy-Item data\app.db "data\app-backup-$(Get-Date -Format yyyyMMdd).db"
 ## 十二、参考项目与致谢
 
 - [百日逆袭 · 高考数学（GitHub）](https://github.com/cctvcntv/gaokao-bainian-nixi-math) —— 工程结构、本地多用户、注册码授权与学习闭环的范本。
-- [百日逆袭 · 高考英语](https://github.com/cctvcntv) —— 图景记忆卡、FSRS 遗忘曲线、精读检测、学段自适应计划与 AI 助学的直接参考。
+- 百日逆袭 · 高考英语（同工作区参考项目）—— 图景记忆卡、FSRS 遗忘曲线、精读检测、自适应计划与 AI 助学的直接参考。
 - 同系列：[物理](https://github.com/cctvcntv/gaokao-bainian-nixi-physics) · [化学](https://github.com/cctvcntv/gaokao-bainian-nixi-chemistry) · [生物](https://github.com/cctvcntv/gaokao-bainian-nixi-biology)。
 
 ---
