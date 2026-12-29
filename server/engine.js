@@ -920,6 +920,134 @@ export function recordFeihua(uid, { char = '月', score = 0, lines = 0, duration
   return { ok: true, xpEarned: xp };
 }
 
+/* ============================== 番茄钟 & 陪学宠物 ============================== */
+export const PET_STAGES = [
+  { id: 'drop', name: '墨滴初醒', emoji: '🖋️', minXp: 0, desc: '一滴刚落纸的墨，每专注一次就晕开一圈' },
+  { id: 'boy', name: '墨团书童', emoji: '📖', minXp: 100, desc: '圆滚滚的书童，已经会陪你一起背书了' },
+  { id: 'scholar', name: '墨韵书生', emoji: '🎓', minXp: 260, desc: '戴上眼镜捧起书卷，默写越来越稳' },
+  { id: 'star', name: '文曲星', emoji: '👑', minXp: 500, desc: '披上朱红披风的完全体，下笔如有神' },
+];
+export const FOCUS_REFS = [
+  { id: '', label: '自由专注' },
+  { id: 'recite', label: '背诵馆 · 名句与文言' },
+  { id: 'reading', label: '每日精读 · 一篇' },
+  { id: 'playbook', label: '题型攻略 · 看模板' },
+  { id: 'essay', label: '作文工坊 · 审题与范文' },
+  { id: 'practice', label: '每日一练 · 做题' },
+  { id: 'review', label: '到期复习 · 间隔巩固' },
+];
+const PET_LINES = {
+  study: [
+    '今天也一起加油吧，我会在砚台边陪着你～',
+    '番茄钟一响，我就给你鼓掌！',
+    '别怕文言难，我们先读懂那一句。',
+    '你专注的时候，我也在悄悄长大哦。',
+    '背一句是一句，写一段是一段，我们慢慢来。',
+  ],
+  happy: [
+    '刚才的专注好棒！我的墨色更亮了～',
+    '嘿嘿，又长大了一点点！',
+    '远眺一下再回来，眼睛也要休息哦。',
+    '今天的你，比昨天更稳。',
+  ],
+};
+const PET_DEFAULT_NAME = '小墨';
+const FOCUS_MODES = ['focus', 'short', 'long'];
+
+function ensurePet(uid) {
+  db.prepare('INSERT OR IGNORE INTO pet(user_id,name,xp,total_sessions,total_minutes,updated_at) VALUES(?,?,0,0,0,?)').run(uid, PET_DEFAULT_NAME, new Date().toISOString());
+  return db.prepare('SELECT * FROM pet WHERE user_id=?').get(uid);
+}
+function normalizeFocusRef(ref) {
+  const id = String(ref || '').trim();
+  return FOCUS_REFS.some((r) => r.id === id) ? id : '';
+}
+function focusRefLabel(id) {
+  return (FOCUS_REFS.find((r) => r.id === normalizeFocusRef(id)) || FOCUS_REFS[0]).label;
+}
+
+export function petView(uid) {
+  const row = ensurePet(uid);
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).toISOString();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString();
+  const todayRows = db.prepare('SELECT mode, ref, minutes FROM focus_sessions WHERE user_id=? AND created_at>=? AND created_at<=?').all(uid, start, end);
+  const focusRows = todayRows.filter((r) => r.mode === 'focus');
+  const todayMinutes = focusRows.reduce((a, r) => a + (Number(r.minutes) || 0), 0);
+  const refMap = new Map();
+  for (const r of focusRows) {
+    const k = normalizeFocusRef(r.ref);
+    refMap.set(k, (refMap.get(k) || 0) + (Number(r.minutes) || 0));
+  }
+  const todayRefFocus = [...refMap.entries()].map(([ref, minutes]) => ({ ref, label: focusRefLabel(ref), minutes })).sort((a, b) => b.minutes - a.minutes);
+  const xp = Number(row.xp) || 0;
+  let stageIdx = 0;
+  for (let i = 0; i < PET_STAGES.length; i++) if (xp >= PET_STAGES[i].minXp) stageIdx = i;
+  const stage = PET_STAGES[stageIdx];
+  const next = PET_STAGES[stageIdx + 1] || null;
+  const progress = next ? Math.max(0, Math.min(1, (xp - stage.minXp) / (next.minXp - stage.minXp))) : 1;
+  const totalSessions = Number(row.total_sessions) || 0;
+  const totalMinutes = Number(row.total_minutes) || 0;
+  const level = Math.floor(xp / 60) + 1;
+  const mood = focusRows.length > 0 ? 'happy' : 'study';
+  const lines = PET_LINES[mood];
+  const line = lines[(totalSessions + todayMinutes) % lines.length];
+  return {
+    name: row.name || PET_DEFAULT_NAME,
+    xp, level, stageIdx,
+    stage: { id: stage.id, name: stage.name, emoji: stage.emoji, desc: stage.desc },
+    nextStage: next ? { name: next.name, minXp: next.minXp } : null,
+    xpToNext: next ? Math.max(0, next.minXp - xp) : 0,
+    progress,
+    mood, line,
+    totalSessions, totalMinutes,
+    todaySessions: focusRows.length, todayMinutes, todayRefFocus,
+    stages: PET_STAGES.map((s, i) => ({ id: s.id, name: s.name, emoji: s.emoji, minXp: s.minXp, desc: s.desc, unlocked: i <= stageIdx })),
+    refs: FOCUS_REFS,
+    lastFocusDate: row.last_focus_date || '',
+    today: dateStr(now),
+  };
+}
+
+export function renamePet(uid, name) {
+  const clean = String(name || '').trim().slice(0, 10);
+  if (!clean) { const e = new Error('名字不能为空'); e.status = 400; throw e; }
+  ensurePet(uid);
+  db.prepare('UPDATE pet SET name=?, updated_at=? WHERE user_id=?').run(clean, new Date().toISOString(), uid);
+  return petView(uid);
+}
+
+export function applyFocus(uid, { minutes, mode = 'focus', ref = '' } = {}) {
+  const m = Math.max(1, Math.min(180, Math.round(Number(minutes) || 25)));
+  const md = FOCUS_MODES.includes(mode) ? mode : 'focus';
+  const refId = normalizeFocusRef(ref);
+  const refLabel = focusRefLabel(refId);
+  const before = petView(uid);
+  const now = new Date();
+  db.prepare('INSERT INTO focus_sessions(user_id,minutes,mode,ref,created_at) VALUES(?,?,?,?,?)').run(uid, m, md, refId, now.toISOString());
+  let gained = 0;
+  if (md === 'focus') {
+    gained = m;
+    db.prepare('UPDATE pet SET xp=xp+?, total_sessions=total_sessions+1, total_minutes=total_minutes+?, last_focus_date=?, updated_at=? WHERE user_id=?')
+      .run(gained, m, dateStr(now), now.toISOString(), uid);
+  } else {
+    db.prepare('UPDATE pet SET updated_at=? WHERE user_id=?').run(now.toISOString(), uid);
+  }
+  const after = petView(uid);
+  const levelUp = after.level > before.level;
+  const stageUp = after.stageIdx > before.stageIdx;
+  let message;
+  if (md !== 'focus') {
+    message = `休息 ${m} 分钟，${after.name}陪你放空一下～`;
+  } else {
+    const base = refId ? `专注 ${m} 分钟已记入「${refLabel}」` : `专注 ${m} 分钟完成`;
+    if (stageUp) message = `${base} · ${after.name}进化成「${after.stage.name}」了！`;
+    else if (levelUp) message = `${base} · ${after.name}升到 Lv.${after.level} 啦！`;
+    else message = `${base} · ${after.name} +${gained} 成长值`;
+  }
+  return { ok: true, pet: after, gained, levelUp, stageUp, stageUpTo: stageUp ? after.stage.name : '', mode: md, ref: refId, refLabel, message };
+}
+
 /* ============================== 导出 ============================== */
 export function exportUserData(uid) {
   const user = db.prepare('SELECT id, username, display_name, created_at FROM users WHERE id=?').get(uid);
@@ -934,5 +1062,7 @@ export function exportUserData(uid) {
     essayAttempts: db.prepare('SELECT * FROM essay_attempts WHERE user_id=? ORDER BY id').all(uid),
     planTasks: db.prepare('SELECT * FROM plan_tasks WHERE user_id=? ORDER BY date, priority').all(uid),
     feihuaSessions: db.prepare('SELECT * FROM feihua_sessions WHERE user_id=? ORDER BY id').all(uid),
+    pet: db.prepare('SELECT * FROM pet WHERE user_id=?').get(uid) || null,
+    focusSessions: db.prepare('SELECT * FROM focus_sessions WHERE user_id=? ORDER BY id').all(uid),
   };
 }

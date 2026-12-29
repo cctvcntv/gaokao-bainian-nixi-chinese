@@ -91,6 +91,7 @@ export default function StudyPage() {
       } else if (rating >= 3) {
         toast(`处理好了，下次复习在 ${res.memory?.intervalLabel || '稍后'}`, 'success');
       }
+      if (rating >= 3) window.dispatchEvent(new CustomEvent('pet:cheer'));
       if (idx + 1 < nextQueue.length) { setQueue(nextQueue); setIdx(idx + 1); }
       else { setQueue(nextQueue); setFinished(true); }
       refreshShell();

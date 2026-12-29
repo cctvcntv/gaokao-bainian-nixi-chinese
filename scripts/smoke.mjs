@@ -181,9 +181,29 @@ try {
   const fr = await req('POST', '/api/feihua/record', { char: '月', score: 6, lines: 2, durationMs: 30000 });
   check('飞花令记录得分', fr.data?.xpEarned > 0);
 
+  // 番茄钟 & 陪学宠物「小墨」
+  const pet0 = await req('GET', '/api/pet');
+  check('宠物默认名为小墨且处于第一阶段', pet0.data?.name === '小墨' && pet0.data?.stage?.id === 'drop' && pet0.data?.xp === 0, JSON.stringify(pet0.data?.stage));
+  const petRen = await req('PUT', '/api/pet', { name: '墨小卷' });
+  check('宠物改名生效', petRen.data?.name === '墨小卷');
+  const petBad = await req('PUT', '/api/pet', { name: '   ' });
+  check('空名字被拒绝', petBad.status === 400);
+  const focus1 = await req('POST', '/api/pet/focus', { minutes: 25, mode: 'focus', ref: 'recite' });
+  check('专注 25 分钟得成长值并计入今日', focus1.data?.gained === 25 && focus1.data?.pet?.xp === 25 && focus1.data?.pet?.todaySessions === 1 && focus1.data?.pet?.todayMinutes === 25, JSON.stringify({ g: focus1.data?.gained, p: focus1.data?.pet?.xp }));
+  check('专注记录关联学习板块', focus1.data?.ref === 'recite' && (focus1.data?.pet?.todayRefFocus || []).some((x) => x.ref === 'recite' && x.minutes === 25), JSON.stringify(focus1.data?.pet?.todayRefFocus));
+  const rest = await req('POST', '/api/pet/focus', { minutes: 5, mode: 'short' });
+  check('小憩模式不计成长值', rest.data?.gained === 0 && rest.data?.pet?.xp === 25 && rest.data?.pet?.todaySessions === 1);
+  const clamp = await req('POST', '/api/pet/focus', { minutes: 999, mode: 'focus', ref: 'unknown-ref' });
+  check('分钟数被限制在 180 内、非法关联被忽略且跨阶段进化', clamp.data?.gained === 180 && clamp.data?.ref === '' && clamp.data?.stageUp === true && clamp.data?.pet?.stage?.id === 'boy', JSON.stringify({ g: clamp.data?.gained, r: clamp.data?.ref, s: clamp.data?.pet?.stage?.id }));
+  const focus3 = await req('POST', '/api/pet/focus', { minutes: 60, mode: 'focus', ref: 'reading' });
+  check('累计成长值进化到墨韵书生', focus3.data?.pet?.xp === 265 && focus3.data?.pet?.stageIdx === 2 && focus3.data?.stageUpTo === '墨韵书生', JSON.stringify({ xp: focus3.data?.pet?.xp, s: focus3.data?.pet?.stage?.name }));
+  const petToday = await req('GET', '/api/pet');
+  check('今日专注统计按板块汇总', petToday.data?.todaySessions === 3 && petToday.data?.todayMinutes === 265 && (petToday.data?.todayRefFocus || []).length === 3 && (petToday.data?.stages || []).filter((x) => x.unlocked).length === 3, JSON.stringify(petToday.data?.todayRefFocus));
+
   // 导出
   const exp = await req('GET', '/api/export');
   check('数据导出包含背诵记忆', exp.status === 200 && Array.isArray(exp.data?.itemMemory));
+  check('数据导出包含宠物与专注记录', exp.data?.pet?.name === '墨小卷' && exp.data?.pet?.xp === 265 && (exp.data?.focusSessions?.length || 0) === 4, JSON.stringify({ pet: exp.data?.pet?.name, n: exp.data?.focusSessions?.length }));
 
   // 授权边界：未授权时 AI 必须 403
   const lic = await req('GET', '/api/license');

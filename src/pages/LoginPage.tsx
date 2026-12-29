@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Lock, ArrowRight, BookOpen, Brain, PenLine, Flower2, Sparkles, MapPin } from 'lucide-react';
+import { User, Lock, ArrowRight, BookOpen, Brain, PenLine, Flower2, Sparkles, MapPin, Timer } from 'lucide-react';
 import { apiPost, apiGet } from '../api';
 import { useAuth } from '../auth';
 import ReciteArt from '../components/ReciteArt';
+import { PetAvatar } from '../components/PetDock';
 import { REGION_LIST, PROVINCE_LIST, regionInfo, type RegionId } from '../regions';
 
 export default function LoginPage() {
@@ -76,6 +77,11 @@ export default function LoginPage() {
               <span><Brain size={12} /> 42 个考点</span>
               <span><Flower2 size={12} /> 飞花令</span>
               <span><Sparkles size={12} /> AI 助学</span>
+              <span><Timer size={12} /> 番茄钟 · 小墨陪学</span>
+            </div>
+            <div className="login-pet">
+              <PetAvatar stage={1} mood="happy" size={84} />
+              <div className="login-pet-bubble">我是<b>小墨</b>，你的语文陪学宠物。开启番茄钟，每专注一分钟我就长大一点，一起把语文拿下！</div>
             </div>
           </div>
         </div>

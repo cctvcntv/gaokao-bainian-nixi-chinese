@@ -12,6 +12,7 @@ import {
   getReadingList, getReading, submitReading, getPlaybooks, getPlaybook,
   getPracticeSets, getPracticeSet, submitPractice, getEssays, getEssaySample, submitEssayAttempt,
   exportUserData, ensurePlan, todayStr, logActivity, getFeihuaPool, recordFeihua, RECITE_ORDERED, getSyllabus,
+  petView, applyFocus, renamePet,
 } from './engine.js';
 import { REGIONS, REGION_META, PROVINCES, normalizeRegion, regionMeta, regionLabel } from './regions.js';
 import { decryptLicense, evaluateLicensePayload, formatCnDate, activationMessage, licenseRequiredPayload, LICENSE_CONTACT, LICENSE_REQUIRED_MESSAGE, LICENSE_PLAN } from './license.js';
@@ -254,6 +255,13 @@ app.post('/api/essays/samples/:id/attempt', wrap(async (req, res) => { res.json(
 /* ---------------- 飞花令 ---------------- */
 app.get('/api/feihua/pool', wrap(async (req, res) => { res.json(getFeihuaPool(req.uid, String(req.query.char || '月'))); }));
 app.post('/api/feihua/record', wrap(async (req, res) => { res.json(recordFeihua(req.uid, req.body || {})); }));
+
+/* ---------------- 番茄钟 & 陪学宠物 ---------------- */
+app.get('/api/pet', wrap(async (req, res) => { res.json(petView(req.uid)); }));
+app.put('/api/pet', wrap(async (req, res) => { res.json(renamePet(req.uid, req.body?.name)); }));
+app.post('/api/pet/focus', wrap(async (req, res) => {
+  res.json(applyFocus(req.uid, { minutes: req.body?.minutes, mode: req.body?.mode, ref: req.body?.ref }));
+}));
 
 /* ---------------- 系统注册码授权（全局，单机生效） ---------------- */
 app.get('/api/license', wrap(async (req, res) => {

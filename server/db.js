@@ -196,6 +196,9 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS essay_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, sample_id TEXT NOT NULL, words INTEGER DEFAULT 0, content TEXT, created_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS plan_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, date TEXT NOT NULL, kind TEXT, title TEXT, subtitle TEXT DEFAULT '', minutes INTEGER DEFAULT 10, target_count INTEGER DEFAULT 1, href TEXT DEFAULT '/', priority INTEGER DEFAULT 2, done INTEGER DEFAULT 0, source TEXT DEFAULT 'adaptive', created_at TEXT, completed_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS feihua_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, char TEXT, score INTEGER DEFAULT 0, lines INTEGER DEFAULT 0, duration_ms INTEGER DEFAULT 0, created_at TEXT)`,
+  // 番茄钟 & 陪学宠物（按账号隔离）：pet 保存成长值/阶段，focus_sessions 记录每次专注
+  `CREATE TABLE IF NOT EXISTS pet (user_id INTEGER PRIMARY KEY, name TEXT DEFAULT '小墨', xp INTEGER DEFAULT 0, total_sessions INTEGER DEFAULT 0, total_minutes INTEGER DEFAULT 0, last_focus_date TEXT, updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS focus_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, minutes INTEGER, mode TEXT DEFAULT 'focus', ref TEXT, created_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`,
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
 ];
@@ -229,7 +232,7 @@ export function initDefaultUser() {
 }
 
 export function resetUserData(uid) {
-  for (const t of ['item_memory', 'daily', 'activity', 'reading_attempts', 'practice_attempts', 'essay_attempts', 'plan_tasks', 'feihua_sessions']) {
+  for (const t of ['item_memory', 'daily', 'activity', 'reading_attempts', 'practice_attempts', 'essay_attempts', 'plan_tasks', 'feihua_sessions', 'focus_sessions', 'pet']) {
     db.prepare(`DELETE FROM ${t} WHERE user_id=?`).run(uid);
   }
 }

@@ -42,6 +42,7 @@ export default function FeihuaPage() {
       setScore((s) => s + 10);
       setInput('');
       setMsg({ type: 'ok', text: `接上了！「${hit.text}」——${hit.source}` });
+      if (used.length === 0) window.dispatchEvent(new CustomEvent('pet:cheer'));
     } else if (used.some((u) => norm(u).includes(n) || n.includes(norm(u)))) {
       setMsg({ type: 'info', text: '这一句已经用过啦，换一句试试。' });
     } else {

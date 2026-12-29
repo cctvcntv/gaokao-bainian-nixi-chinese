@@ -21,6 +21,7 @@ export default function PlanPage() {
     try {
       await apiPut(`/api/plan/tasks/${task.id}`, { done: !task.done });
       load(); refreshShell();
+      if (!task.done) { toast('完成一项计划，小墨为你鼓掌！', 'success'); window.dispatchEvent(new CustomEvent('pet:cheer')); }
     } catch (e: any) { toast(e.message || '操作失败'); }
   };
   const regenerate = async () => {
