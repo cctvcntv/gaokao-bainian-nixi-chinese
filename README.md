@@ -141,7 +141,7 @@ npm start
 ## 八、AI 助学与注册码授权
 
 - 模型：DeepSeek（`deepseek-chat`），OpenAI 兼容接口；流式输出 SSE。
-- 授权：系统注册码格式 `GKL1.<iv>.<ciphertext>.<hmac>`（AES-256-CBC + HMAC-SHA256，与数学/英语/物理/化学/生物项目一致），注册码内含 DeepSeek API Key 与有效期；激活时会先测试 DeepSeek 连接，成功后才落库。
+- 授权：系统注册码格式为 `GKL1.` 四段（与数学/英语/物理/化学/生物项目通用），激活后在本机生效并开启 AI 功能，到期后需联系作者续期。
 - 门禁：未授权或过期时 `/api/ai/*` 统一返回 `403 { code: 'LICENSE_REQUIRED' }`，前端弹窗提示；基础功能不受影响。
 - 联系作者获取注册码：**乐呵，13520011319 / 17611186113**。
 - AI 接口：`POST /api/ai/chat`（助教）、`POST /api/ai/explain`（`kind=question|recite|report`）、`POST /api/ai/essay`（作文点评）、`POST /api/ai/test`。

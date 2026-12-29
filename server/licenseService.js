@@ -16,7 +16,7 @@ export function getLicenseStatus() {
   };
 }
 
-/** 给前端的授权状态：不包含 API Key、注册码与备注 */
+/** 给前端的授权状态：不包含任何敏感凭据、注册码与备注 */
 export function publicLicenseStatus(status = getLicenseStatus()) {
   return {
     active: !!status.active, reason: status.reason, exp: status.exp || '', expCn: status.expCn || '',

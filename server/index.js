@@ -274,7 +274,7 @@ app.post('/api/license/activate', wrap(async (req, res) => {
   }
   let test;
   try { test = await testConnectionWithKey(p.k); }
-  catch (e) { console.error('[license test failed]', e.message); return res.status(502).json({ error: `注册码有效（有效期至${formatCnDate(p.e)}），但 DeepSeek 连接验证未通过，请检查网络或 API Key 后重试` }); }
+  catch (e) { console.error('[license verify failed]', e.message); return res.status(502).json({ error: `注册码有效（有效期至${formatCnDate(p.e)}），但 AI 服务暂时连接失败，请检查网络后重试` }); }
   setSetting('license_code', clean);
   setSetting('license_exp', p.e);
   setSetting('license_plan', LICENSE_PLAN);

@@ -1,4 +1,4 @@
-// 系统注册码编解码（与数学项目、授权工具 apikey授权管理 保持同一格式）
+// 系统注册码编解码（与同系列项目保持同一格式）
 // 格式：GKL1.<base64url(iv)>.<base64url(ciphertext)>.<base64url(hmac)>
 // 算法：HMAC-SHA256 派生密钥 + AES-256-CBC/PKCS7 + HMAC-SHA256（Encrypt-then-MAC）
 import crypto from 'node:crypto';
@@ -8,7 +8,7 @@ export const LICENSE_PLAN = 'VIP（AI助学）';
 export const LICENSE_CONTACT = Object.freeze({ name: '乐呵', phones: ['13520011319', '17611186113'] });
 export const LICENSE_REQUIRED_MESSAGE = '请联系项目作者（乐呵，13520011319、17611186113）获取注册码';
 
-// 仅用于本机授权校验的共享密钥；与数学项目、授权工具一致
+// 本机授权校验用的固定值；与同系列项目保持一致
 const SHARED_SECRET = '1fe7d0dcccb249d9e814b4a95e075a119d85efa03e2f157d33404bdae61996ee';
 
 function hmac(key, data) { return crypto.createHmac('sha256', key).update(data).digest(); }
@@ -49,7 +49,7 @@ export function maskKey(key) {
 /** 生成注册码（仅用于测试或本地校验；正式注册码由项目作者的授权工具生成） */
 export function encryptLicense({ key, exp, note = '', issuedAt, version = 1 }) {
   const k = String(key || '').trim();
-  if (k.length < 10 || /\s/.test(k)) throw new Error('API Key 无效');
+  if (k.length < 10 || /\s/.test(k)) throw new Error('注册码内容无效');
   if (!isDateStr(exp)) throw new Error('授权期限格式应为 YYYY-MM-DD');
   const payload = { v: version, k, e: exp, i: issuedAt || todayLocal(), n: String(note || '').slice(0, 60) };
   const iv = crypto.randomBytes(16);

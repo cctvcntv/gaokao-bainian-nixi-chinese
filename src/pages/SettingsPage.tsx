@@ -65,7 +65,7 @@ export default function SettingsPage() {
     setActivating(true); setActMsg(null);
     try {
       const d = await apiPost('/api/license/activate', { code: code.trim() });
-      setActMsg({ type: 'ok', text: `${d.message}（DeepSeek 连接测试通过，延迟 ${d.test?.latencyMs || '—'} ms）` });
+      setActMsg({ type: 'ok', text: `${d.message}，AI 功能已开启` });
       setCode(''); await load();
     } catch (e: any) { setActMsg({ type: 'bad', text: e.message || '激活失败' }); }
     setActivating(false);
@@ -206,7 +206,7 @@ export default function SettingsPage() {
               <textarea className="input" rows={3} placeholder="GKL1.xxxx.xxxx.xxxx" value={code} onChange={(e) => setCode(e.target.value)} style={{ fontFamily: 'monospace', fontSize: 12.5 }} />
             </div>
             <div className="row mt-2 wrap" style={{ gap: 8 }}>
-              <button className="btn btn-primary" disabled={activating} onClick={activate}><KeyRound size={15} /> {activating ? '验证中（会测试 DeepSeek 连接）…' : '保存并激活'}</button>
+              <button className="btn btn-primary" disabled={activating} onClick={activate}><KeyRound size={15} /> {activating ? '激活中…' : '保存并激活'}</button>
             </div>
             {actMsg && <div className={`fh-msg ${actMsg.type}`} style={{ marginTop: 10 }}>{actMsg.text}</div>}
             <div className="card card-soft mt-3">
